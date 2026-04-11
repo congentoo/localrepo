@@ -7,15 +7,18 @@
 	</maintainer>
 	<longdescription>
 		Upwork Desktop App — the official time tracker and project collaboration
-		tool for Upwork (formerly oDesk/Elance) freelancers and clients. Binary
-		repackage from upstream .deb, running on system Electron.
+		tool for Upwork (formerly oDesk/Elance) freelancers and clients.
 
-		The app provides hourly time tracking with screenshot verification,
-		activity monitoring, and a project dashboard.
-
-		Note: dev-util/electron must be provided separately (e.g. from an
-		overlay or as electron-bin).
+		By default installs the bundled Electron binary to /opt/Upwork/.
+		With USE=system-electron, extracts the app and runs it on a
+		system-installed Electron (dev-util/electron-bin:36), reducing
+		binary blob size and enabling shared security updates.
 	</longdescription>
+	<use>
+		<flag name="system-electron">Use system Electron (dev-util/electron-bin:36)
+			instead of the bundled Electron binary. Reduces install size and
+			shares Chromium security updates across Electron apps.</flag>
+	</use>
 	<upstream>
 		<remote-id type="homepage">https://www.upwork.com/</remote-id>
 		<bugs-to>https://support.upwork.com/</bugs-to>
