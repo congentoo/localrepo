@@ -14,6 +14,10 @@ CHROMIUM_LANGS="
 PYTHON_COMPAT=( python3_{11..14} )
 UPDATE_DISABLER_COMMIT="2f26748a667045d26bc19841f1a731b4be7a7514"
 
+# Discord 0.0.132 bundles Electron 37.6.0 (Chrome 138).
+# No native .node modules — pure JS app, any compatible Electron works.
+ELECTRON_SLOT="37"
+
 inherit chromium-2 desktop linux-info optfeature python-single-r1 unpacker xdg
 
 DESCRIPTION="All-in-one voice and text chat for gamers"
@@ -29,40 +33,43 @@ LICENSE="all-rights-reserved"
 SLOT="0"
 KEYWORDS="amd64"
 
-IUSE="appindicator +seccomp wayland"
+IUSE="appindicator +seccomp system-electron wayland"
 REQUIRED_USE="${PYTHON_REQUIRED_USE}"
 RESTRICT="bindist mirror strip test"
 
 RDEPEND="
 	${PYTHON_DEPS}
-	>=app-accessibility/at-spi2-core-2.46.0:2
-	dev-libs/expat
-	dev-libs/glib:2
-	dev-libs/nspr
-	dev-libs/nss
-	dev-libs/wayland
-	media-libs/alsa-lib
-	media-libs/fontconfig
-	media-libs/mesa[gbm(+)]
-	net-print/cups
-	sys-apps/dbus
-	sys-apps/util-linux
-	sys-libs/glibc
-	x11-libs/cairo
-	x11-libs/libdrm
-	x11-libs/gdk-pixbuf:2
-	x11-libs/gtk+:3
-	x11-libs/libX11
-	x11-libs/libXScrnSaver
-	x11-libs/libXcomposite
-	x11-libs/libXdamage
-	x11-libs/libXext
-	x11-libs/libXfixes
-	x11-libs/libXrandr
-	x11-libs/libxcb
-	x11-libs/libxkbcommon
-	x11-libs/libxshmfence
-	x11-libs/pango
+	system-electron? ( dev-util/electron-bin:${ELECTRON_SLOT} )
+	!system-electron? (
+		>=app-accessibility/at-spi2-core-2.46.0:2
+		dev-libs/expat
+		dev-libs/glib:2
+		dev-libs/nspr
+		dev-libs/nss
+		dev-libs/wayland
+		media-libs/alsa-lib
+		media-libs/fontconfig
+		media-libs/mesa[gbm(+)]
+		net-print/cups
+		sys-apps/dbus
+		sys-apps/util-linux
+		sys-libs/glibc
+		x11-libs/cairo
+		x11-libs/libdrm
+		x11-libs/gdk-pixbuf:2
+		x11-libs/gtk+:3
+		x11-libs/libX11
+		x11-libs/libXScrnSaver
+		x11-libs/libXcomposite
+		x11-libs/libXdamage
+		x11-libs/libXext
+		x11-libs/libXfixes
+		x11-libs/libXrandr
+		x11-libs/libxcb
+		x11-libs/libxkbcommon
+		x11-libs/libxshmfence
+		x11-libs/pango
+	)
 	appindicator? ( dev-libs/libayatana-appindicator )
 "
 
@@ -95,9 +102,18 @@ src_prepare() {
 		"${MY_PN}.desktop" ||
 		die "fixing of exec location on .desktop failed"
 
-	# Update exec location in launcher
-	sed --expression "s:@@DESTDIR@@:${DESTDIR}:" \
-		"${FILESDIR}/launcher-r1.sh" > "${T}/launcher.sh" || die "updating of exec location in launcher failed"
+	if use system-electron; then
+		# Launcher that calls system electron with the extracted app.asar
+		sed -e "s:@@DESTDIR@@:${DESTDIR}:g" \
+			-e "s:@@ELECTRON_SLOT@@:${ELECTRON_SLOT}:g" \
+			"${FILESDIR}/launcher-electron.sh" > "${T}/launcher.sh" \
+			|| die "updating launcher-electron.sh failed"
+	else
+		# Stock launcher using bundled Electron
+		sed --expression "s:@@DESTDIR@@:${DESTDIR}:" \
+			"${FILESDIR}/launcher-r1.sh" > "${T}/launcher.sh" \
+			|| die "updating of exec location in launcher failed"
+	fi
 
 	# USE seccomp in launcher
 	if use seccomp; then
@@ -118,27 +134,38 @@ src_install() {
 	# install .desktop file
 	domenu "${MY_PN}.desktop"
 
-	exeinto "${DESTDIR}"
+	if use system-electron; then
+		# Only install resources (app.asar etc.) — no bundled Electron
+		insinto "${DESTDIR}/resources"
+		doins -r resources/*
 
-	doexe "${MY_PN^}" chrome-sandbox libEGL.so libffmpeg.so libGLESv2.so libvk_swiftshader.so
+		# https://bugs.gentoo.org/905289
+		insinto "${DESTDIR}"
+		newins "${DISTDIR}/discord-disable-breaking-updates-${UPDATE_DISABLER_COMMIT}.py" disable-breaking-updates.py
+		python_fix_shebang "${ED}/${DESTDIR}/disable-breaking-updates.py"
+	else
+		# Bundled: install everything
+		exeinto "${DESTDIR}"
+		doexe "${MY_PN^}" chrome-sandbox libEGL.so libffmpeg.so libGLESv2.so libvk_swiftshader.so
 
-	insinto "${DESTDIR}"
-	doins chrome_100_percent.pak chrome_200_percent.pak icudtl.dat resources.pak snapshot_blob.bin v8_context_snapshot.bin
-	insopts -m0755
-	doins -r locales resources
+		insinto "${DESTDIR}"
+		doins chrome_100_percent.pak chrome_200_percent.pak icudtl.dat resources.pak snapshot_blob.bin v8_context_snapshot.bin
+		insopts -m0755
+		doins -r locales resources
 
-	# Chrome-sandbox requires the setuid bit to be specifically set.
-	# see https://github.com/electron/electron/issues/17972
-	fowners root "${DESTDIR}/chrome-sandbox"
-	fperms 4711 "${DESTDIR}/chrome-sandbox"
+		# Chrome-sandbox requires the setuid bit to be specifically set.
+		# see https://github.com/electron/electron/issues/17972
+		fowners root "${DESTDIR}/chrome-sandbox"
+		fperms 4711 "${DESTDIR}/chrome-sandbox"
 
-	# Crashpad is included in the package once in a while and when it does, it must be installed.
-	# See #903616 and #890595
-	[[ -x chrome_crashpad_handler ]] && doins chrome_crashpad_handler
+		# Crashpad is included in the package once in a while and when it does, it must be installed.
+		# See #903616 and #890595
+		[[ -x chrome_crashpad_handler ]] && doins chrome_crashpad_handler
 
-	# https://bugs.gentoo.org/905289
-	newins "${DISTDIR}/discord-disable-breaking-updates-${UPDATE_DISABLER_COMMIT}.py" disable-breaking-updates.py
-	python_fix_shebang "${ED}/${DESTDIR}/disable-breaking-updates.py"
+		# https://bugs.gentoo.org/905289
+		newins "${DISTDIR}/discord-disable-breaking-updates-${UPDATE_DISABLER_COMMIT}.py" disable-breaking-updates.py
+		python_fix_shebang "${ED}/${DESTDIR}/disable-breaking-updates.py"
+	fi
 
 	exeinto "/usr/bin"
 	newexe "${T}/launcher.sh" "discord" || die "failing to install launcher"
@@ -151,6 +178,11 @@ src_install() {
 
 pkg_postinst() {
 	xdg_pkg_postinst
+
+	if use system-electron; then
+		elog "Discord is using system Electron (electron-${ELECTRON_SLOT})."
+		elog "No native modules — pure JS app, this should work reliably."
+	fi
 
 	optfeature_header "Install the following packages for additional support:"
 	optfeature "sound support" \
