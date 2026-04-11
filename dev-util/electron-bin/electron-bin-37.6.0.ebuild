@@ -66,10 +66,9 @@ src_install() {
 	fperms 0755 "${dest}/chrome_crashpad_handler"
 	fperms 4755 "${dest}/chrome-sandbox"
 
-	# Versioned symlink (electron-41, electron-36, etc.)
+	# Versioned symlink only (electron-36, electron-37, etc.)
+	# No unversioned /usr/bin/electron — would collide between slots.
 	dosym "${dest}/electron" "/usr/bin/electron-${ELECTRON_MAJOR}"
-	# Also install unversioned symlink (highest slot wins on collision)
-	dosym "${dest}/electron" /usr/bin/electron
 }
 
 pkg_postinst() {
