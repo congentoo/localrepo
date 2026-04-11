@@ -21,6 +21,13 @@ def extract(asar_path, out_dir):
     with open(asar_path, "rb") as f:
         # Chromium pickle header: 4 bytes payload size, then the payload
         # which itself is: 4 bytes header-string size, then the JSON.
+        # Chromium pickle format:
+        #   [0:4]  UInt32LE  pickle payload size
+        #   [4:8]  UInt32LE  header size (includes string + alignment)
+        #   [8:12] UInt32LE  header string size
+        #   [12:16] UInt32LE (padding/unused)
+        #   [16 : 16+header_str_size]  JSON header string
+        # File data starts at offset 8 + header_size.
         _pickle_size = read_uint32(f)
         header_size = read_uint32(f)
         header_str_size = read_uint32(f)
@@ -42,10 +49,9 @@ def extract(asar_path, out_dir):
                     break
         header = json.loads(header_raw[:json_end].decode("utf-8"))
 
-        # File data starts right after the header (aligned to 4 bytes)
-        data_offset = f.tell()
-        # Round up if needed
-        data_offset = (data_offset + 3) & ~3
+        # File data starts at 8 + header_size (after the two size
+        # fields and the padded header content).
+        data_offset = 8 + header_size
 
         def walk(node, path):
             if "files" in node:
