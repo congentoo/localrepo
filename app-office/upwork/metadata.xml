@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<email>ivan@ivananishchuk.net</email>
+		<name>Ivan Anishchuk</name>
+	</maintainer>
+	<longdescription>
+		Upwork Desktop App — the official time tracker and project collaboration
+		tool for Upwork (formerly oDesk/Elance) freelancers and clients. Binary
+		repackage from upstream .deb, running on system Electron.
+
+		The app provides hourly time tracking with screenshot verification,
+		activity monitoring, and a project dashboard.
+
+		Note: dev-util/electron must be provided separately (e.g. from an
+		overlay or as electron-bin).
+	</longdescription>
+	<upstream>
+		<remote-id type="homepage">https://www.upwork.com/</remote-id>
+		<bugs-to>https://support.upwork.com/</bugs-to>
+	</upstream>
+</pkgmetadata>
