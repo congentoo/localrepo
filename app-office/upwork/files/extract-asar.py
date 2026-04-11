@@ -26,10 +26,21 @@ def extract(asar_path, out_dir):
         header_str_size = read_uint32(f)
         _padding = read_uint32(f)
 
-        header_raw = f.read(header_str_size).decode("utf-8")
-        # The header field may be padded with nulls after the JSON
-        header_json = header_raw.split("\0", 1)[0]
-        header = json.loads(header_json)
+        header_raw = f.read(header_str_size)
+        # The header field may be padded with non-UTF-8 garbage after
+        # the JSON object.  Find the end of the top-level JSON object
+        # by matching braces, then decode only that portion.
+        depth = 0
+        json_end = 0
+        for i, b in enumerate(header_raw):
+            if b == ord("{"):
+                depth += 1
+            elif b == ord("}"):
+                depth -= 1
+                if depth == 0:
+                    json_end = i + 1
+                    break
+        header = json.loads(header_raw[:json_end].decode("utf-8"))
 
         # File data starts right after the header (aligned to 4 bytes)
         data_offset = f.tell()
