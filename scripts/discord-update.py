@@ -79,10 +79,14 @@ def generate_ebuild(new_ver: str, current_ver: str) -> Path | None:
 
 
 def run_manifest(ebuild: Path) -> bool:
+    # Use /tmp as DISTDIR fallback when the system distdir isn't writable
+    env = os.environ.copy()
+    env.setdefault("DISTDIR", "/tmp")
     result = subprocess.run(
         ["ebuild", str(ebuild), "manifest"],
         cwd=str(EBUILD_DIR),
         capture_output=True, text=True,
+        env=env,
     )
     if result.returncode != 0:
         print(f"  Manifest failed: {result.stderr.strip()[:200]}")
@@ -201,7 +205,10 @@ def main():
     if ebuild is None:
         sys.exit(1)
 
-    run_manifest(ebuild)
+    if not run_manifest(ebuild):
+        print("  Aborting — fix manifest before committing.")
+        sys.exit(1)
+
     run_md5_cache()
     git_commit(latest_ver)
 
