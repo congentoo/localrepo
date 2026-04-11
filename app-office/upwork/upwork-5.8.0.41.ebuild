@@ -9,22 +9,17 @@ inherit desktop python-any-r1 unpacker xdg-utils
 DESCRIPTION="Project collaboration and tracking software for upwork.com"
 HOMEPAGE="https://www.upwork.com/"
 
-# The CDN hash is per-release and must be updated with each version bump.
-# Use scripts/upwork-check-version.sh to discover new versions from logs.
-# URL reference: https://upwork-usw2-desktopapp.upwork.com/binaries/v<ver>_<hash>/<pkg>_<ver>_amd64.deb
+# Mirrored to GitHub releases to avoid Upwork CDN's CloudFlare WAF.
+# Use congentoo/upwork-dist to fetch and upload new versions:
+#   ./upwork-check-version.py --aur --mirror
+# CDN hash for this version (for reference / manual download):
 UPWORK_HASH="f0de03505cc349f2"
-SRC_URI="https://upwork-usw2-desktopapp.upwork.com/binaries/v${PV//./_}_${UPWORK_HASH}/${PN}_${PV}_amd64.deb"
-
-# Upwork's CDN (CloudFlare) blocks requests without browser-like headers.
-# The ebuild cannot override FETCHCOMMAND (that's a make.conf setting), so
-# we rely on RESTRICT=fetch + pkg_nofetch() to guide manual download.
-# Alternatively, add this to make.conf:
-#   FETCHCOMMAND_HTTPS="curl -H 'sec-fetch-site: none' -H 'sec-fetch-mode: no-cors' -H 'sec-fetch-dest: empty' -A 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Upwork/5.8.0 Chrome/100.0.4896.160 Electron/18.3.15 Safari/537.36' -qfLC - --retry 3 --retry-delay 3 -o '\${DISTDIR}/\${FILE}' '\${URI}'"
+SRC_URI="https://github.com/congentoo/upwork-dist/releases/download/v${PV}/${PN}_${PV}_amd64.deb"
 
 LICENSE="Upwork-EULA"
 SLOT="0"
 KEYWORDS="~amd64"
-RESTRICT="bindist fetch mirror"
+RESTRICT="bindist mirror"
 
 # System electron to run the extracted app.asar.
 # If not available, install from an overlay or create dev-util/electron.
@@ -95,17 +90,6 @@ src_install() {
 		-e 's|Exec=/opt/Upwork/upwork|Exec=/usr/bin/upwork|' \
 		-e 's|Categories=Utility;|Categories=GTK;Network;|' \
 		"${ED}/usr/share/applications/upwork.desktop" || die
-}
-
-pkg_nofetch() {
-	einfo "Upwork's CDN requires browser-like HTTP headers for downloads."
-	einfo "If automatic fetch fails, download manually with:"
-	einfo ""
-	einfo "  curl -H 'sec-fetch-site: none' -H 'sec-fetch-mode: no-cors' \\"
-	einfo "    -H 'sec-fetch-dest: empty' \\"
-	einfo "    -A 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Upwork/5.8.0 Chrome/100.0.4896.160 Electron/18.3.15 Safari/537.36' \\"
-	einfo "    -o '${DISTDIR}/${A}' \\"
-	einfo "    '${SRC_URI%%->*}'"
 }
 
 pkg_postinst() {
