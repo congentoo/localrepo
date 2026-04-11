@@ -3,8 +3,7 @@
 
 EAPI=8
 
-PYTHON_COMPAT=( python3_{10..14} )
-inherit desktop python-any-r1 unpacker xdg-utils
+inherit desktop pax-utils unpacker xdg-utils
 
 DESCRIPTION="Project collaboration and tracking software for upwork.com"
 HOMEPAGE="https://www.upwork.com/"
@@ -21,73 +20,40 @@ SLOT="0"
 KEYWORDS="~amd64"
 RESTRICT="bindist mirror"
 
-# System electron to run the extracted app.asar.
-# If not available, install from an overlay or create dev-util/electron.
-# The app was built with Electron; check AUR upwork for compatible version.
+# TODO: switch to system electron when dev-util/electron is available
+# (see AUR upwork PKGBUILD for the system-electron approach)
 RDEPEND="
-	dev-util/electron
 	x11-libs/libXScrnSaver
 "
 BDEPEND="
-	${PYTHON_DEPS}
 	app-arch/dpkg
 "
 
 S="${WORKDIR}"
 
-# Binary prebuilt native addons from upstream — suppress QA warnings
-QA_PREBUILT="
-	usr/lib/upwork/uta_native.node
-	usr/lib/upwork/cmon
-"
+# Binary-only distribution — suppress QA checks on bundled binaries
+QA_PREBUILT="*"
 
 src_unpack() {
 	unpack_deb "${A}"
 }
 
-src_prepare() {
-	default
-
-	# Extract app.asar → app/ directory so we can patch main.js
-	"${PYTHON}" "${FILESDIR}/extract-asar.py" \
-		opt/Upwork/resources/app.asar "${T}/app" || die "asar extraction failed"
-
-	pushd "${T}/app/out/main" > /dev/null || die
-
-	# Remove precompiled bytecode — we use the .js source
-	rm -f main.compiled.jsc
-
-	# Fix native addon paths: upstream expects them next to the electron
-	# binary (process.execPath); we install them to /usr/lib/upwork/.
-	# Ref: AUR upwork PKGBUILD
-	sed -i 's|(process.execPath),"uta_native.node"|("/usr/lib/upwork/uta_native.node"),"uta_native.node"|' main.js || die
-	sed -i -E 's|join\([^,]+,"cmon"\)|join("/usr/lib/upwork/","cmon")|' main.js || die
-
-	# Disable auto-updater — we manage versions via the ebuild
-	sed -i 's|UpdateBinaryInitiate(|UpdateBinaryInitiate(a,b,c){}xxx(|' main.js || die
-
-	popd > /dev/null || die
-}
-
 src_install() {
-	# Wrapper script calling system electron
-	newbin "${FILESDIR}/upwork-wrapper.sh" upwork
+	pax-mark m opt/Upwork/upwork
 
-	# App directory and native modules
-	insinto /usr/lib/upwork
-	doins -r "${T}/app"
-
-	exeinto /usr/lib/upwork
-	doexe opt/Upwork/uta_native.node
-	doexe opt/Upwork/cmon
+	insinto /opt
+	doins -r opt/Upwork
+	fperms 0755 /opt/Upwork/upwork
+	fperms 0755 /opt/Upwork/chrome-sandbox
+	fperms 0755 /opt/Upwork/chrome_crashpad_handler
+	fperms 0755 /opt/Upwork/cmon
 
 	# Desktop integration
 	domenu usr/share/applications/upwork.desktop
 	doicon -s 128 usr/share/icons/hicolor/128x128/apps/upwork.png
 
-	# Fix desktop file paths
+	# Fix desktop file
 	sed -i \
-		-e 's|Exec=/opt/Upwork/upwork|Exec=/usr/bin/upwork|' \
 		-e 's|Categories=Utility;|Categories=GTK;Network;|' \
 		"${ED}/usr/share/applications/upwork.desktop" || die
 }
@@ -95,10 +61,6 @@ src_install() {
 pkg_postinst() {
 	xdg_icon_cache_update
 	xdg_desktop_database_update
-
-	elog "Upwork requires 'dev-util/electron' to run."
-	elog "If not available in your tree, install it from an overlay"
-	elog "or create a binary electron package."
 }
 
 pkg_postrm() {
