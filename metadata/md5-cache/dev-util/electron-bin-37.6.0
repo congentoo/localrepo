@@ -11,4 +11,4 @@ RESTRICT=bindist mirror strip
 SLOT=37
 SRC_URI=https://github.com/electron/electron/releases/download/v37.6.0/electron-v37.6.0-linux-x64.zip
 _eclasses_=desktop	26d57169ca094c04be416993844ec8bc	eapi9-pipestatus	d2c134036ac31c3085aebc9147f572bd	multiprocessing	45d0620f25c2f063ad6276ecd9ed9399	toolchain-funcs	5195689ff6a73b0e789acfa09d4fbcb9	unpacker	a89c769f7dcf68bd2a6d23da9ede2ad2	xdg-utils	42869b3c8d86a70ef3cf75165a395e09
-_md5_=7f5f597fc44a671d4bfe89e73404159e
+_md5_=92f9690f9301be020da176e232876594
