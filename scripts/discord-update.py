@@ -15,6 +15,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from urllib.request import Request, urlopen
 from urllib.error import URLError
@@ -79,15 +80,17 @@ def generate_ebuild(new_ver: str, current_ver: str) -> Path | None:
 
 
 def run_manifest(ebuild: Path) -> bool:
-    # Use /tmp as DISTDIR fallback when the system distdir isn't writable
-    env = os.environ.copy()
-    env.setdefault("DISTDIR", "/tmp")
-    result = subprocess.run(
-        ["ebuild", str(ebuild), "manifest"],
-        cwd=str(EBUILD_DIR),
-        capture_output=True, text=True,
-        env=env,
-    )
+    # Use a private temp dir as DISTDIR fallback when the system
+    # distdir isn't writable by the current user.
+    with tempfile.TemporaryDirectory(prefix="discord-dist-") as tmpdir:
+        env = os.environ.copy()
+        env.setdefault("DISTDIR", tmpdir)
+        result = subprocess.run(
+            ["ebuild", str(ebuild), "manifest"],
+            cwd=str(EBUILD_DIR),
+            capture_output=True, text=True,
+            env=env,
+        )
     if result.returncode != 0:
         print(f"  Manifest failed: {result.stderr.strip()[:200]}")
         return False
