@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<email>ivan@ivananishchuk.net</email>
+		<name>Ivan Anishchuk</name>
+	</maintainer>
+	<longdescription>
+		Build Electron from source (Chromium + Node.js). This is a
+		skeleton ebuild — source builds require ~50 GB disk and hours
+		of compile time. For a working package, use dev-util/electron-bin.
+	</longdescription>
+	<use>
+		<flag name="cups">Enable printing support via CUPS</flag>
+		<flag name="pulseaudio">Enable PulseAudio support</flag>
+		<flag name="vaapi">Enable VA-API hardware video acceleration</flag>
+		<flag name="wayland">Enable Wayland/Ozone platform support</flag>
+	</use>
+	<upstream>
+		<remote-id type="github">electron/electron</remote-id>
+	</upstream>
+</pkgmetadata>

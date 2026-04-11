@@ -1,0 +1,13 @@
+BDEPEND=|| ( dev-lang/python:3.14 dev-lang/python:3.13 dev-lang/python:3.12 ) >=dev-build/gn-0.2 >=dev-build/ninja-1.7.2 >=dev-lang/node-22.14.0 dev-vcs/git sys-apps/pciutils virtual/pkgconfig
+DEFINED_PHASES=compile configure install pretend setup unpack
+DEPEND=app-accessibility/at-spi2-core dev-libs/expat dev-libs/glib:2 dev-libs/nspr dev-libs/nss media-libs/alsa-lib media-libs/mesa net-print/cups sys-apps/dbus sys-libs/glibc x11-libs/cairo x11-libs/gdk-pixbuf:2 x11-libs/gtk+:3 x11-libs/libX11 x11-libs/libXcomposite x11-libs/libXdamage x11-libs/libXext x11-libs/libXfixes x11-libs/libXrandr x11-libs/libdrm x11-libs/libxcb x11-libs/libxkbcommon x11-libs/pango pulseaudio? ( media-libs/libpulse ) vaapi? ( media-libs/libva ) wayland? ( dev-libs/wayland )
+DESCRIPTION=Cross-platform application development framework
+EAPI=8
+HOMEPAGE=https://www.electronjs.org/
+INHERIT=check-reqs flag-o-matic ninja-utils python-any-r1 toolchain-funcs
+IUSE=cups pulseaudio vaapi wayland
+LICENSE=MIT BSD chromium-licenses
+RDEPEND=app-accessibility/at-spi2-core dev-libs/expat dev-libs/glib:2 dev-libs/nspr dev-libs/nss media-libs/alsa-lib media-libs/mesa net-print/cups sys-apps/dbus sys-libs/glibc x11-libs/cairo x11-libs/gdk-pixbuf:2 x11-libs/gtk+:3 x11-libs/libX11 x11-libs/libXcomposite x11-libs/libXdamage x11-libs/libXext x11-libs/libXfixes x11-libs/libXrandr x11-libs/libdrm x11-libs/libxcb x11-libs/libxkbcommon x11-libs/pango pulseaudio? ( media-libs/libpulse ) vaapi? ( media-libs/libva ) wayland? ( dev-libs/wayland )
+SLOT=0
+_eclasses_=check-reqs	12ab9d3fc16bfe1f87c6fb652324b57c	eapi9-pipestatus	d2c134036ac31c3085aebc9147f572bd	flag-o-matic	fd3558f73f6503093adee69adf41020d	multiprocessing	45d0620f25c2f063ad6276ecd9ed9399	ninja-utils	d063ea1900a793f93eb095010d6d9156	python-any-r1	891415dfe39ad9b41b461f2b86354af0	python-utils-r1	9c4180f103a0e8340bc993fc85dbdadd	toolchain-funcs	5195689ff6a73b0e789acfa09d4fbcb9
+_md5_=a88216df38500160f8821e741ea4fcf2

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<email>ivan@ivananishchuk.net</email>
+		<name>Ivan Anishchuk</name>
+	</maintainer>
+	<longdescription>
+		Binary repackage of the official Electron release from GitHub.
+		Electron is a framework for building cross-platform desktop
+		applications using web technologies (Chromium + Node.js).
+
+		This package installs the pre-built Electron binary to
+		/usr/lib/electron/ with a /usr/bin/electron symlink. It can
+		be used to run Electron-based applications (e.g. app-office/upwork)
+		without bundling a separate Electron copy per app.
+
+		For building from source, see dev-util/electron (when available).
+	</longdescription>
+	<upstream>
+		<remote-id type="github">electron/electron</remote-id>
+		<bugs-to>https://github.com/electron/electron/issues</bugs-to>
+	</upstream>
+</pkgmetadata>
