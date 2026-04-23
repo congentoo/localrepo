@@ -36,6 +36,15 @@
    pkgdev commit
    ```
 
+## Version bump scripts
+
+Some packages have automated version-check scripts in `scripts/`:
+
+- **Discord** (`scripts/discord-update.py`): Queries the Discord API and
+  optionally generates the ebuild, manifest, and commit in one step.
+  Run `python3 scripts/discord-update.py` to check, add `--apply` to act.
+  A CDN-scanning alternative is `scripts/discord-check-version.py`.
+
 ## Scope guidelines
 
 This is the "catch-all" personal overlay. Before adding a package here,

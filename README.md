@@ -26,6 +26,7 @@ Only packages that don't fit into the above live here.
 | dev-util    | pygount, zk (Go zettelkasten tool)               |
 | mail-client | nmh                                              |
 | media-gfx   | pix (photo viewer)                               |
+| net-im      | discord (binary, system-electron WIP)             |
 | net-irc     | srain                                            |
 | sys-power   | dptfxtract                                       |
 
