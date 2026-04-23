@@ -53,6 +53,7 @@ RDEPEND="
 		net-print/cups
 		sys-apps/dbus
 		sys-apps/util-linux
+		virtual/libudev
 		sys-libs/glibc
 		x11-libs/cairo
 		x11-libs/libdrm
