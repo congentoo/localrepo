@@ -9,8 +9,9 @@ Usage:
     discord-check-version.py --generate   # check + generate ebuilds
     discord-check-version.py --full       # generate + manifest + md5-cache
 
-Discord's version scheme is 0.0.N where N increments. The CDN URL
-is predictable: https://dl.discordapp.net/apps/linux/VERSION/discord-VERSION.tar.gz
+Discord's version scheme is 0.0.N where N generally increments, though
+versions may be skipped. The CDN URL is predictable:
+https://dl.discordapp.net/apps/linux/VERSION/discord-VERSION.tar.gz
 """
 
 import argparse
@@ -32,6 +33,7 @@ def probe_version(version: str) -> bool:
     url = f"{CDN_BASE}/{version}/discord-{version}.tar.gz"
     try:
         req = Request(url, method="HEAD")
+        req.add_header("User-Agent", "Mozilla/5.0")
         resp = urlopen(req, timeout=10)
         return resp.status == 200
     except URLError:
@@ -127,6 +129,8 @@ def find_new_versions(current: list[str], scan_range: int = 10) -> list[str]:
     major, minor, patch = int(parts[0]), int(parts[1]), int(parts[2])
 
     new = []
+    misses = 0
+    max_consecutive_misses = 3
     print(f"  Scanning from {latest} (+1 to +{scan_range})...")
     for i in range(1, scan_range + 1):
         candidate = f"{major}.{minor}.{patch + i}"
@@ -135,10 +139,12 @@ def find_new_versions(current: list[str], scan_range: int = 10) -> list[str]:
         if probe_version(candidate):
             print("FOUND")
             new.append(candidate)
+            misses = 0
         else:
             print("not found")
-            # Stop at first miss — Discord versions are sequential
-            break
+            misses += 1
+            if misses >= max_consecutive_misses:
+                break
 
     return new
 

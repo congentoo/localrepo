@@ -112,7 +112,7 @@ def run_md5_cache() -> bool:
 def git_commit(version: str) -> bool:
     subprocess.run(["git", "add", "-A"], cwd=str(OVERLAY_DIR), capture_output=True)
     result = subprocess.run(
-        ["git", "commit", "-m", f"{PN}: version bump to {version}"],
+        ["git", "commit", "-m", f"feat(net-im/{PN}): version bump to {version}"],
         cwd=str(OVERLAY_DIR),
         capture_output=True, text=True,
     )
