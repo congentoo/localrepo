@@ -25,6 +25,8 @@ RESTRICT="bindist mirror"
 # Upwork 5.8.0.41 bundles Electron 36.3.2 (NODE_MODULE_VERSION 135).
 # When using system electron, we need slot 36 for native module compat.
 # Tested: 36.3.2 and 36.4.0 work; 39+ and 41+ fail (ABI mismatch).
+# NOTE: On systems with both GTK3 and GTK4 installed, Chromium's GTK4
+# dlopen conflicts with the linked GTK3. Pass --gtk-version=3 to fix.
 RDEPEND="
 	system-electron? ( dev-util/electron-bin:36 )
 	x11-libs/libXScrnSaver
