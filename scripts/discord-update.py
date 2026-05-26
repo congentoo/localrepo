@@ -110,7 +110,13 @@ def run_md5_cache() -> bool:
 
 
 def git_commit(version: str) -> bool:
-    subprocess.run(["git", "add", "-A"], cwd=str(OVERLAY_DIR), capture_output=True)
+    # Stage only the discord ebuild dir and md5-cache — never use git add -A
+    subprocess.run(
+        ["git", "add",
+         str(EBUILD_DIR),
+         str(OVERLAY_DIR / "metadata" / "md5-cache" / f"net-im/{PN}-{version}")],
+        cwd=str(OVERLAY_DIR), capture_output=True,
+    )
     result = subprocess.run(
         ["git", "commit", "-m", f"feat(net-im/{PN}): version bump to {version}"],
         cwd=str(OVERLAY_DIR),
