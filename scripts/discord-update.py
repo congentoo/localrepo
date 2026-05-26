@@ -161,6 +161,10 @@ def main():
         help="Release channel to check (default: stable)",
     )
     parser.add_argument(
+        "--version",
+        help="Target a specific version instead of querying the API",
+    )
+    parser.add_argument(
         "--list-channels", action="store_true",
         help="Show latest version on all channels and exit",
     )
@@ -182,12 +186,15 @@ def main():
     current = get_overlay_version()
     print(f"  Overlay: {current or 'not found'}")
 
-    upstream = get_latest_upstream(args.channel)
-    if upstream is None:
-        sys.exit(1)
-
-    latest_ver, pub_date = upstream
-    print(f"  Upstream: {latest_ver} (published {pub_date})")
+    if args.version:
+        latest_ver = args.version
+        print(f"  Target:   {latest_ver} (manually specified)")
+    else:
+        upstream = get_latest_upstream(args.channel)
+        if upstream is None:
+            sys.exit(1)
+        latest_ver, pub_date = upstream
+        print(f"  Upstream: {latest_ver} (published {pub_date})")
 
     if current == latest_ver:
         print(f"\n  Up to date.")
