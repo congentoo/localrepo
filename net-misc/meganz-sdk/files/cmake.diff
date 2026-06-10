@@ -1,0 +1,199 @@
+--- a/bindings/qt/CMakeLists.txt
++++ b/bindings/qt/CMakeLists.txt
+@@ -1,15 +1,17 @@
+ add_library(SDKQtBindings)
+ add_library(MEGA::SDKQtBindings ALIAS SDKQtBindings)
+ 
+-target_sources(SDKQtBindings
+-    PRIVATE
++set(SDKLIBQT_HEADERS
+     QTMegaEvent.h
+     QTMegaGlobalListener.h
+     QTMegaListener.h
+     QTMegaRequestListener.h
+     QTMegaTransferListener.h
+     QTMegaApiManager.h
+-
++)
++target_sources(SDKQtBindings
++    PRIVATE
++    ${SDKLIBQT_HEADERS}
+     QTMegaEvent.cpp
+     QTMegaGlobalListener.cpp
+     QTMegaListener.cpp
+@@ -28,12 +30,12 @@
+     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}> # For the external projects.
+ )
+
+-find_package(Qt5 REQUIRED COMPONENTS Core)
+-message(STATUS "Building the SDK Qt Bindings with Qt v${Qt5_VERSION} from ${Qt5_DIR}")
++find_package(Qt6 REQUIRED COMPONENTS Core)
++message(STATUS "Building the SDK Qt Bindings with Qt v${Qt6_VERSION} from ${Qt6_DIR}")
+
+ target_link_libraries(SDKQtBindings
+     PRIVATE
+-    Qt5::Core
++    Qt6::Core
+     MEGA::SDKlib
+ )
+
+@@ -50,3 +52,5 @@ if(ENABLE_CHATLIB_WERROR)
+                                  -Wno-error=deprecated-declarations> # Kept as a warning, do not promote to error.
+     )
+ endif()
++install(TARGETS SDKQtBindings)
++install(FILES ${SDKLIBQT_HEADERS} DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/mega/bindings/qt)
+--- a/cmake/modules/Config.cmake.in
++++ b/cmake/modules/Config.cmake.in
+@@ -2,6 +2,9 @@
+ 
+ include(CMakeFindDependencyMacro)
+ 
++find_package(PkgConfig REQUIRED)
++pkg_check_modules(cryptopp REQUIRED IMPORTED_TARGET libcryptopp)
++
+ include(${CMAKE_CURRENT_LIST_DIR}/sdklibTargets.cmake)
+ 
+ check_required_components(SDKlib)
+--- a/cmake/modules/sdklib.pc.in
++++ b/cmake/modules/sdklib.pc.in
+@@ -9,4 +9,4 @@ Version: @PROJECT_VERSION@
+ 
+ Requires:
+ Libs: -L${libdir} -l@SDKLIB_NAME@
+-Cflags: -I${includedir}
++Cflags: -I${includedir}/mega -I${includedir}/mega/posix
+--- a/cmake/modules/sdklib_libraries.cmake
++++ b/cmake/modules/sdklib_libraries.cmake
+@@ -1,9 +1,9 @@
+ macro(load_sdklib_libraries)
+ 
+-    target_link_libraries(SDKlib PUBLIC ccronexpr)
+-    target_link_libraries(SDKlib PUBLIC csv)
++    target_link_libraries(SDKlib PRIVATE ccronexpr)
++    target_link_libraries(SDKlib PRIVATE csv)
+     if(USE_LIBUV AND USE_OPENSSL)
+-        target_link_libraries(SDKlib PUBLIC evt-tls)
++        target_link_libraries(SDKlib PRIVATE evt-tls)
+     endif()
+ 
+     if(NOT HAVE_GLOB_H AND NOT WIN32)
+@@ -109,7 +109,7 @@ macro(load_sdklib_libraries)
+ 
+         find_package(PkgConfig REQUIRED) # For libraries loaded using pkg-config
+ 
+-        pkg_check_modules(cryptopp REQUIRED IMPORTED_TARGET libcrypto++)
++        pkg_check_modules(cryptopp REQUIRED IMPORTED_TARGET libcryptopp)
+         target_link_libraries(SDKlib PUBLIC PkgConfig::cryptopp) # TODO: Private for SDK core
+ 
+         pkg_check_modules(sodium REQUIRED IMPORTED_TARGET libsodium)
+@@ -121,8 +121,8 @@ macro(load_sdklib_libraries)
+         pkg_check_modules(curl REQUIRED IMPORTED_TARGET libcurl)
+         target_link_libraries(SDKlib PRIVATE PkgConfig::curl)
+ 
+-        find_package(ICU COMPONENTS uc data REQUIRED)
+-        target_link_libraries(SDKlib PRIVATE ICU::uc ICU::data)
++        find_package(ICU COMPONENTS i18n uc data REQUIRED)
++        target_link_libraries(SDKlib PRIVATE ICU::i18n ICU::uc ICU::data)
+ 
+         if(USE_OPENSSL)
+             find_package(OpenSSL REQUIRED)
+--- a/cmake/modules/sdklib_target.cmake
++++ b/cmake/modules/sdklib_target.cmake
+@@ -334,8 +334,11 @@ target_sources_conditional(SDKlib
+ target_include_directories(SDKlib
+     PUBLIC
+         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> # For the top level projects.
+-        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}> # For the external projects.
+-#    PRIVATE # TODO: Private for SDK core
++        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include/mega/posix> # For the top level projects.
++        $<INSTALL_INTERFACE:include/mega>
++        $<INSTALL_INTERFACE:include/mega/posix>
++        $<$<BOOL:${ENABLE_QT_BINDINGS}>:$<INSTALL_INTERFACE:include/mega/bindings/qt>>
++    PRIVATE # TODO: Private for SDK core
+         $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}>
+         $<$<BOOL:${APPLE}>:${CMAKE_CURRENT_SOURCE_DIR}/include/mega/osx>
+         $<$<BOOL:${WIN32}>:${CMAKE_CURRENT_SOURCE_DIR}/include/mega/win32>
+@@ -462,3 +465,23 @@ configure_file(
+     cmake/modules/sdklib.pc.in
+     ${CMAKE_CURRENT_BINARY_DIR}/sdklib.pc @ONLY
+     )
++install(TARGETS SDKlib
++    EXPORT "sdklibTargets"
++    PUBLIC_HEADER DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
++    INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
++)
++install(EXPORT "sdklibTargets"
++    FILE "sdklibTargets.cmake"
++    NAMESPACE MEGA::
++    DESTINATION  "${CMAKE_INSTALL_LIBDIR}/cmake/sdklib"
++)
++install(FILES ${CMAKE_CURRENT_BINARY_DIR}/sdklibConfig.cmake DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/sdklib")
++install(FILES ${CMAKE_CURRENT_BINARY_DIR}/sdklib.pc DESTINATION "${CMAKE_INSTALL_LIBDIR}/pkgconfig")
++install(FILES ${SDKLIB_PUB_HEADERS} ${PROJECT_BINARY_DIR}/mega/config.h
++    include/mega.h include/megaapi_impl.h
++    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/mega
++)
++install(DIRECTORY include/mega/ include/impl third_party/ccronexpr third_party/evt-tls
++    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/mega
++    FILES_MATCHING PATTERN "*.h"
++)
+--- a/examples/megacli/CMakeLists.txt
++++ b/examples/megacli/CMakeLists.txt
+@@ -27,6 +27,8 @@ endif()
+ if(APPLE AND NOT CMAKE_CXX_COMPILER_VERSION VERSION_LESS "15.0")
+     target_link_options(megacli PRIVATE LINKER:-no_warn_duplicate_libraries)
+ endif()
++target_link_libraries(megacli PRIVATE ${readline_LIBRARIES})
++install(TARGETS megacli RUNTIME)
+ 
+ if(TARGET gfxworker)
+     add_custom_command(
+--- a/src/fuse/supported/common/CMakeLists.txt
++++ b/src/fuse/supported/common/CMakeLists.txt
+@@ -1,4 +1,4 @@
+-target_include_directories(SDKlib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
++target_include_directories(SDKlib PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+ 
+ target_sources(SDKlib PRIVATE
+                       database_builder.cpp
+--- a/src/fuse/supported/platform/CMakeLists.txt
++++ b/src/fuse/supported/platform/CMakeLists.txt
+@@ -1,5 +1,5 @@
+ # Add sources required by all platforms.
+-target_include_directories(SDKlib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
++target_include_directories(SDKlib PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+ 
+ target_sources(SDKlib PRIVATE
+                       context.cpp
+--- a/src/fuse/supported/platform/posix/CMakeLists.txt
++++ b/src/fuse/supported/platform/posix/CMakeLists.txt
+@@ -1,6 +1,6 @@
+ # Let the SDK know where it can find our headers.
+ target_include_directories(SDKlib PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+-target_include_directories(SDKlib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
++target_include_directories(SDKlib PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+ 
+ # Add sources required by libfuse backend.
+ target_sources(SDKlib PRIVATE
+--- a/src/fuse/supported/platform/posix/linux/CMakeLists.txt
++++ b/src/fuse/supported/platform/posix/linux/CMakeLists.txt
+@@ -11,7 +11,7 @@ if (HAS_RENAME_FLAGS)
+     target_compile_definitions(SDKlib PUBLIC HAS_RENAME_FLAGS)
+ endif()
+ 
+-target_include_directories(SDKlib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
++target_include_directories(SDKlib PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+ 
+ target_sources(SDKlib PRIVATE utility.cpp)
+ 
+--- a/tools/gfxworker/CMakeLists.txt
++++ b/tools/gfxworker/CMakeLists.txt
+@@ -38,6 +38,7 @@ endif()
+ target_link_libraries(libgfxworker
+     PUBLIC
+     MEGA::SDKlib
++    z
+ )
+ 
+ if (WIN32)
