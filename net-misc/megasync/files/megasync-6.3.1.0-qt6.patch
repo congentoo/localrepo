@@ -270,3 +270,14 @@
      // Don't execute the "onGlobalSyncStateChangedImpl" function too often or the dialog locks up,
      // eg. queueing a folder with 1k items for upload/download
      mIntervalExecutioner =
+--- a/src/MEGASync/control/Preferences/EncryptedSettings.cpp
++++ b/src/MEGASync/control/Preferences/EncryptedSettings.cpp
+@@ -104,7 +104,7 @@
+     QByteArray result;
+     const auto rotation = abs(key[keyLen / 3] * key[keyLen / 5]) % keyLen;
+     const auto increment = abs(key[keyLen / 2] * key[keyLen / 7]) % keyLen;
+-    for (auto i = 0, j = rotation; i < data.length(); i++, j -= increment)
++    for (qsizetype i = 0, j = rotation; i < data.length(); i++, j -= increment)
+     {
+         if (j < 0)
+         {
