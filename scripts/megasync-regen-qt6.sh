@@ -45,6 +45,7 @@ FILES=(
     src/MEGASync/MegaApplication.cpp
     src/MEGASync/control/Preferences/EncryptedSettings.cpp
     src/MEGASync/control/state_machines/DiscountStateMachine.cpp
+    src/MEGASync/gui/ImportMegaLinksDialog.cpp
 )
 
 clean_orig() { find src -name '*.orig' -delete; }
@@ -177,6 +178,12 @@ sed -i 's|for (auto i = 0, j = rotation;|for (qsizetype i = 0, j = rotation;|' \
 #     forward-declared. Add explicit includes for the types we instantiate.
 sed -i 's|#include <QAbstractTransition>|#include <QAbstractTransition>\n#include <QFinalState>\n#include <QSignalTransition>|' \
     src/MEGASync/control/state_machines/DiscountStateMachine.cpp
+
+# 4l) ImportMegaLinksDialog: std::min between `int MAX_ITEMS_DISPLAYED` and
+#     `qsizetype linkList.size()` fails template deduction under Qt6. Force
+#     both sides into the same type by giving std::min an explicit qsizetype.
+sed -i 's|std::min(MAX_ITEMS_DISPLAYED, nbItems)|std::min<qsizetype>(MAX_ITEMS_DISPLAYED, nbItems)|' \
+    src/MEGASync/gui/ImportMegaLinksDialog.cpp
 
 # 5) Diff snapshots → new patch
 OUT="$PATCHDIR/megasync-${PV}-qt6.patch"
