@@ -1,6 +1,17 @@
 --- a/src/MEGASync/CMakeLists.txt
 +++ b/src/MEGASync/CMakeLists.txt
-@@ -78,9 +78,9 @@
+@@ -2,6 +2,10 @@
+ # MEGA Desktop App
+ #
+ 
++if(POLICY CMP0177)
++    cmake_policy(SET CMP0177 NEW)
++endif()
++
+ if (WIN32)
+     add_executable(MEGAsync WIN32)
+ elseif (APPLE)
+@@ -78,9 +82,9 @@
  )
  
  
@@ -13,7 +24,7 @@
      OPTIONS -locations none -no-ui-lines -no-obsolete)
  
  # Generate ts files before MEGAsync is compiled
-@@ -131,32 +131,33 @@
+@@ -131,32 +135,33 @@
  endif()
  
  if (WIN32)
