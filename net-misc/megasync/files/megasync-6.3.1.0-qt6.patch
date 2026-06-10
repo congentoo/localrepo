@@ -281,3 +281,14 @@
      {
          if (j < 0)
          {
+--- a/src/MEGASync/control/state_machines/DiscountStateMachine.cpp
++++ b/src/MEGASync/control/state_machines/DiscountStateMachine.cpp
+@@ -8,6 +8,8 @@
+ #include "QmlDialogWrapper.h"
+ 
+ #include <QAbstractTransition>
++#include <QFinalState>
++#include <QSignalTransition>
+ #include <QDebug>
+ #include <QState>
+ #include <QTimer>

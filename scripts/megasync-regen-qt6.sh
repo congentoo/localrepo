@@ -44,6 +44,7 @@ FILES=(
     src/MEGASync/control/Utilities.h
     src/MEGASync/MegaApplication.cpp
     src/MEGASync/control/Preferences/EncryptedSettings.cpp
+    src/MEGASync/control/state_machines/DiscountStateMachine.cpp
 )
 
 clean_orig() { find src -name '*.orig' -delete; }
@@ -170,6 +171,12 @@ PY
 #     qsizetype so joint auto-deduction stops failing.
 sed -i 's|for (auto i = 0, j = rotation;|for (qsizetype i = 0, j = rotation;|' \
     src/MEGASync/control/Preferences/EncryptedSettings.cpp
+
+# 4k) DiscountStateMachine.cpp: in Qt5 <QStateMachine> dragged in the full
+#     QFinalState/QSignalTransition definitions; in Qt6 they are only
+#     forward-declared. Add explicit includes for the types we instantiate.
+sed -i 's|#include <QAbstractTransition>|#include <QAbstractTransition>\n#include <QFinalState>\n#include <QSignalTransition>|' \
+    src/MEGASync/control/state_machines/DiscountStateMachine.cpp
 
 # 5) Diff snapshots → new patch
 OUT="$PATCHDIR/megasync-${PV}-qt6.patch"
