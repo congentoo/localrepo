@@ -34,6 +34,7 @@ RDEPEND="
 	dev-qt/qtbase:6[concurrent,dbus,gui,network,widgets]
 	dev-qt/qtsvg:6
 	dev-qt/qtdeclarative:6[widgets]
+	dev-qt/qtscxml:6
 	nautilus? ( gnome-base/nautilus )
 	breakpad? ( dev-util/breakpad )
 	dolphin? ( kde-apps/dolphin )
@@ -47,8 +48,8 @@ BDEPEND="
 	dev-qt/qttools:6[linguist]
 "
 PATCHES=(
-	"${FILESDIR}"/cmake.diff
-	"${FILESDIR}"/qt6.diff
+	"${FILESDIR}/${P}-cmake.patch"
+	"${FILESDIR}/${P}-qt6.patch"
 )
 
 src_prepare() {

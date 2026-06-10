@@ -61,9 +61,9 @@ DEPEND="
 	test? ( dev-cpp/gtest )
 "
 PATCHES=(
-	"${FILESDIR}"/cmake.diff
-	"${FILESDIR}"/system-libs.diff
-	"${FILESDIR}"/qt6.diff
+	"${FILESDIR}/${P}-cmake.patch"
+	"${FILESDIR}/${P}-system-libs.patch"
+	"${FILESDIR}/${P}-qt6.patch"
 )
 
 src_configure() {
