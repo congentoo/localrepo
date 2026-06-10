@@ -214,3 +214,36 @@
                  auto wmCheckAtom = getAtom(connection, "_NET_SUPPORTING_WM_CHECK");
                  // Get window manager
                  auto reply = xcb_get_property_reply(connection,
+--- a/src/MEGASync/transfers/gui/TransferWidgetHeaderItem.h
++++ b/src/MEGASync/transfers/gui/TransferWidgetHeaderItem.h
+@@ -34,7 +34,7 @@
+ 
+ protected:
+     void mouseReleaseEvent(QMouseEvent *event) override;
+-    void enterEvent(QEvent* event) override;
++    void enterEvent(QEnterEvent* event) override;
+     void leaveEvent(QEvent *event) override;
+     bool eventFilter(QObject *watched, QEvent *event) override;
+ 
+--- a/src/MEGASync/transfers/gui/TransferWidgetHeaderItem.cpp
++++ b/src/MEGASync/transfers/gui/TransferWidgetHeaderItem.cpp
+@@ -91,7 +91,7 @@
+     QWidget::mouseReleaseEvent(event);
+ }
+ 
+-void TransferWidgetHeaderItem::enterEvent(QEvent* event)
++void TransferWidgetHeaderItem::enterEvent(QEnterEvent* event)
+ {
+     ui->line->show();
+     QWidget::enterEvent(event);
+--- a/src/MEGASync/control/Utilities.h
++++ b/src/MEGASync/control/Utilities.h
+@@ -303,7 +303,7 @@
+         emit clicked();
+     }
+ #ifndef __APPLE__
+-    void enterEvent(QEvent*)
++    void enterEvent(QEnterEvent*)
+     {
+         setCursor(Qt::PointingHandCursor);
+     }
