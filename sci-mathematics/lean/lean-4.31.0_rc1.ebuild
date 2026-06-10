@@ -89,7 +89,14 @@ src_configure() {
 }
 
 src_compile() {
-	ulimit -s 30000000 || eerror "Failed to set required ulimit. Build may fail!"
+	# Note: `ulimit -s 30000000` (~30 GB) causes ld.lld to abort with
+	# std::system_error: Resource temporarily unavailable, because glibc uses
+	# RLIMIT_STACK as the default stack size for new pthreads — each lld
+	# worker thread then tries to mmap a 30 GB stack, which the kernel
+	# rejects under memory pressure. `unlimited` makes glibc fall back to
+	# the architecture default (~8 MB) for new threads while still allowing
+	# the main thread to grow as needed for lean's deep recursion.
+	ulimit -s unlimited || eerror "Failed to set required ulimit. Build may fail!"
 
 	cmake_src_compile
 }
