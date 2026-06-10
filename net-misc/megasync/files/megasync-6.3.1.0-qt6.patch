@@ -314,3 +314,23 @@
  
      qmlRegisterUncreatableMetaObject(ApiEnums::staticMetaObject, "ApiEnums", 1, 0, "ApiEnums",
                                       QString::fromUtf8("Cannot create ApiEnums in QML"));
+--- a/src/MEGASync/notifications/linux/Notificator.cpp
++++ b/src/MEGASync/notifications/linux/Notificator.cpp
+@@ -86,7 +86,7 @@
+     FreedesktopImage() {}
+     FreedesktopImage(const QImage &img);
+ 
+-    static int metaType();
++    static QMetaType metaType();
+ 
+     // Image to variant that can be marshalled over DBus
+     static QVariant toVariant(const QImage &img);
+@@ -149,7 +149,7 @@
+     return a;
+ }
+ 
+-int FreedesktopImage::metaType()
++QMetaType FreedesktopImage::metaType()
+ {
+     return qDBusRegisterMetaType<FreedesktopImage>();
+ }

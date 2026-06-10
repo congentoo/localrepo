@@ -47,6 +47,7 @@ FILES=(
     src/MEGASync/control/state_machines/DiscountStateMachine.cpp
     src/MEGASync/gui/ImportMegaLinksDialog.cpp
     src/MEGASync/gui/qml/QmlManager.cpp
+    src/MEGASync/notifications/linux/Notificator.cpp
 )
 
 clean_orig() { find src -name '*.orig' -delete; }
@@ -190,6 +191,16 @@ sed -i 's|std::min(MAX_ITEMS_DISPLAYED, nbItems)|std::min<qsizetype>(MAX_ITEMS_D
 #     auto-detects stream operators on the type, so the rename is enough.
 sed -i 's|qRegisterMetaTypeStreamOperators<|qRegisterMetaType<|' \
     src/MEGASync/gui/qml/QmlManager.cpp
+
+# 4n) Notificator.cpp: in Qt6 qDBusRegisterMetaType<T>() returns QMetaType
+#     (was int) and the QVariant(int, void*) constructor is gone in favour
+#     of QVariant(QMetaType, const void*). Change FreedesktopImage::metaType
+#     to return QMetaType so both the registration call and the QVariant
+#     construction type-check.
+sed -i \
+    -e 's|static int metaType();|static QMetaType metaType();|' \
+    -e 's|^int FreedesktopImage::metaType()|QMetaType FreedesktopImage::metaType()|' \
+    src/MEGASync/notifications/linux/Notificator.cpp
 
 # 5) Diff snapshots → new patch
 OUT="$PATCHDIR/megasync-${PV}-qt6.patch"
