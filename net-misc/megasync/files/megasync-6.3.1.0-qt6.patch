@@ -303,3 +303,14 @@
      ui->linkList->setFixedHeight(ui->linkList->minimumHeight() + ui->linkList->sizeHintForRow(0) * extraSlots);
      adjustSize();
      setFixedHeight(height());
+--- a/src/MEGASync/gui/qml/QmlManager.cpp
++++ b/src/MEGASync/gui/qml/QmlManager.cpp
+@@ -50,7 +50,7 @@
+ {
+     mEngine->addImportPath(QString::fromUtf8("qrc:/"));
+ 
+-    qRegisterMetaTypeStreamOperators<QQueue<QString>>("QQueueQString");
++    qRegisterMetaType<QQueue<QString>>("QQueueQString");
+ 
+     qmlRegisterUncreatableMetaObject(ApiEnums::staticMetaObject, "ApiEnums", 1, 0, "ApiEnums",
+                                      QString::fromUtf8("Cannot create ApiEnums in QML"));

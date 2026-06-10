@@ -46,6 +46,7 @@ FILES=(
     src/MEGASync/control/Preferences/EncryptedSettings.cpp
     src/MEGASync/control/state_machines/DiscountStateMachine.cpp
     src/MEGASync/gui/ImportMegaLinksDialog.cpp
+    src/MEGASync/gui/qml/QmlManager.cpp
 )
 
 clean_orig() { find src -name '*.orig' -delete; }
@@ -184,6 +185,11 @@ sed -i 's|#include <QAbstractTransition>|#include <QAbstractTransition>\n#includ
 #     both sides into the same type by giving std::min an explicit qsizetype.
 sed -i 's|std::min(MAX_ITEMS_DISPLAYED, nbItems)|std::min<qsizetype>(MAX_ITEMS_DISPLAYED, nbItems)|' \
     src/MEGASync/gui/ImportMegaLinksDialog.cpp
+
+# 4m) qRegisterMetaTypeStreamOperators was removed in Qt6. qRegisterMetaType
+#     auto-detects stream operators on the type, so the rename is enough.
+sed -i 's|qRegisterMetaTypeStreamOperators<|qRegisterMetaType<|' \
+    src/MEGASync/gui/qml/QmlManager.cpp
 
 # 5) Diff snapshots → new patch
 OUT="$PATCHDIR/megasync-${PV}-qt6.patch"
