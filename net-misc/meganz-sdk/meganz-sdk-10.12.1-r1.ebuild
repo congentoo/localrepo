@@ -63,6 +63,7 @@ DEPEND="
 PATCHES=(
 	"${FILESDIR}"/cmake.diff
 	"${FILESDIR}"/system-libs.diff
+	"${FILESDIR}"/qt6.diff
 )
 
 src_configure() {
