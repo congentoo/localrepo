@@ -13,7 +13,20 @@
      OPTIONS -locations none -no-ui-lines -no-obsolete)
  
  # Generate ts files before MEGAsync is compiled
-@@ -141,22 +141,23 @@
+@@ -131,32 +131,33 @@
+ endif()
+ 
+ if (WIN32)
+-    find_package(Qt5 REQUIRED COMPONENTS WinExtras)
++    find_package(Qt6 REQUIRED COMPONENTS WinExtras)
+ elseif (APPLE)
+-    find_package(Qt5 REQUIRED COMPONENTS MacExtras Svg)
++    find_package(Qt6 REQUIRED COMPONENTS MacExtras Svg)
+ else()
+-    find_package(Qt5 REQUIRED COMPONENTS Svg)
++    find_package(Qt6 REQUIRED COMPONENTS Svg)
+ endif()
+ 
  find_package(sdklib REQUIRED)
  find_package(PkgConfig REQUIRED)
  pkg_check_modules(breakpad IMPORTED_TARGET breakpad breakpad-client)
@@ -55,10 +68,25 @@
  cmake_policy(SET CMP0091 NEW)
  
 -find_package(Qt5 REQUIRED COMPONENTS Widgets Core Gui Network Qml Quick QuickWidgets)
-+find_package(Qt6 REQUIRED COMPONENTS Widgets Core Gui Network Qml Quick QuickWidgets StateMachine)
++find_package(Qt6 REQUIRED COMPONENTS Widgets Core Gui Network Qml Quick QuickWidgets)
  find_package(sdklib REQUIRED)
  find_package(PkgConfig REQUIRED)
  pkg_check_modules(breakpad REQUIRED IMPORTED_TARGET breakpad breakpad-client)
+@@ -52,11 +52,11 @@
+ endif()
+ 
+ if (WIN32)
+-    find_package(Qt5 REQUIRED COMPONENTS WinExtras)
++    find_package(Qt6 REQUIRED COMPONENTS WinExtras)
+ elseif (APPLE)
+-    find_package(Qt5 REQUIRED COMPONENTS MacExtras Svg)
++    find_package(Qt6 REQUIRED COMPONENTS MacExtras Svg)
+ else()
+-    find_package(Qt5 REQUIRED COMPONENTS Svg)
++    find_package(Qt6 REQUIRED COMPONENTS Svg)
+ endif()
+ 
+ set_property(TARGET UnitTests
 @@ -88,17 +88,17 @@
      trompeloeil
      MEGA::SDKlib
@@ -89,88 +117,25 @@
  
 --- a/src/MEGAShellExtDolphin/CMakeLists.txt
 +++ b/src/MEGAShellExtDolphin/CMakeLists.txt
-@@ -1,81 +0,0 @@
--cmake_minimum_required(VERSION 3.16.0)
--
--project(megasync-plugin)
--
+@@ -2,7 +2,7 @@
+ 
+ project(megasync-plugin)
+ 
 -set(KF_VER "5" CACHE STRING "")
--set(KF_DEP_VERSION "${KF_VER}")
--set(Qt_VER ${KF_VER} CACHE STRING "")
--
--include(FeatureSummary)
--include(GenerateExportHeader)
--
--set(CMAKE_AUTOMOC ON)
--
--set(MEGA_PLUGIN_OVERLAY_SOURCES
--    megasync-plugin-overlay.cpp
--)
--
--set(MEGA_PLUGIN_SOURCES
--    megasync-plugin.h
--    megasync-plugin.cpp
--)
--
--find_package(Qt${Qt_VER} CONFIG COMPONENTS
--    Core
--    Network
--)
--
--# ECM setup
--find_package(ECM ${KF_DEP_VERSION} REQUIRED NO_MODULE)
--set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
--
--if (${ECM_VERSION} VERSION_LESS 5.82.0)
--    include(KDEInstallDirs)
--else()
--    include(KDEInstallDirs${KF_VER})
--endif()
--find_package(KF${KF_VER} REQUIRED COMPONENTS
--    KIO
--)
--include(KDECMakeSettings NO_POLICY_SCOPE)
--include(KDECompilerSettings NO_POLICY_SCOPE)
--
--set_package_properties(MEGADolphinPlugin PROPERTIES
--    DESCRIPTION "MEGA plugin for Dolphin"
--    URL "http://mega.io"
--    TYPE REQUIRED
--    PURPOSE "Provides MEGA plugin for Dolphin."
--)
--
--add_definitions(-DQT_USE_FAST_CONCATENATION -DQT_USE_FAST_OPERATOR_PLUS)
--
--#---OVERLAY PLUGIN---
--set(MEGA_OVERLAYICON_PLUGIN megasync-overlay-plugin)
--kcoreaddons_add_plugin(${MEGA_OVERLAYICON_PLUGIN}
--    SOURCES ${MEGA_PLUGIN_OVERLAY_SOURCES}
--    INSTALL_NAMESPACE "kf${KF_VER}/overlayicon"
--)
--
--target_link_libraries(${MEGA_OVERLAYICON_PLUGIN}
--    KF${KF_VER}::KIOCore
--    KF${KF_VER}::KIOWidgets
--)
--
--#---- ICONS ----
--set(HICOLOR_INSTALL_DIR ${KDE_INSTALL_FULL_ICONDIR}/hicolor)
--file(GLOB_RECURSE FILES32 "data/emblems/32x32/*")
--file(GLOB_RECURSE FILES64 "data/emblems/64x64/*")
--install(FILES ${FILES32} DESTINATION ${HICOLOR_INSTALL_DIR}/32x32/emblems)
--install(FILES ${FILES64} DESTINATION ${HICOLOR_INSTALL_DIR}/64x64/emblems)
--
--#---ACTION PLUGIN---
--set(MEGA_PLUGIN megasync-plugin)
--kcoreaddons_add_plugin(${MEGA_PLUGIN}
--    SOURCES ${MEGA_PLUGIN_SOURCES}
--    INSTALL_NAMESPACE "kf${KF_VER}/kfileitemaction"
--)
--target_link_libraries(${MEGA_PLUGIN}
--    KF${KF_VER}::KIOCore
--    KF${KF_VER}::KIOWidgets
--    KF${KF_VER}::KIOFileWidgets
--)
++set(KF_VER "6" CACHE STRING "")
+ set(KF_DEP_VERSION "${KF_VER}")
+ set(Qt_VER ${KF_VER} CACHE STRING "")
+ 
+--- a/src/MEGASync/gui/InfoDialog.cpp
++++ b/src/MEGASync/gui/InfoDialog.cpp
+@@ -31,7 +31,6 @@
+ #include <QHelpEvent>
+ #include <QRect>
+ #include <QScrollBar>
+-#include <QSignalMapper>
+ #include <QTimer>
+ #include <QToolTip>
+ #include <QUrl>
 --- a/src/MEGASync/gui/gui.cmake
 +++ b/src/MEGASync/gui/gui.cmake
 @@ -343,11 +343,11 @@
@@ -199,3 +164,53 @@
  endif()
  
  #Review to load only the resource file per platform and not all of them
+--- a/src/MEGASync/platform/platform.cmake
++++ b/src/MEGASync/platform/platform.cmake
+@@ -121,12 +121,11 @@
+         "-framework IOKit"
+     )
+ else ()
+-    find_package(Qt5 REQUIRED COMPONENTS X11Extras DBus)
++    find_package(Qt6 REQUIRED COMPONENTS DBus)
+     target_link_libraries(${ExecutableTarget}
+         PRIVATE
+-        Qt5::X11Extras
+         xcb
+-        Qt5::DBus
++        Qt6::DBus
+     )
+     target_compile_definitions(${ExecutableTarget}
+         PUBLIC
+--- a/src/MEGASync/platform/linux/PlatformImplementation.cpp
++++ b/src/MEGASync/platform/linux/PlatformImplementation.cpp
+@@ -11,7 +11,7 @@
+ #include <QScreen>
+ #include <QSet>
+ #include <QVariantMap>
+-#include <QX11Info>
++#include <QGuiApplication>
+ #include <sys/statvfs.h>
+ 
+ #ifndef QT_NO_DBUS
+@@ -389,14 +389,17 @@
+ 
+     if (!cached)
+     {
+-        if (QX11Info::isPlatformX11())
++        if (QGuiApplication::platformName() == QLatin1String("xcb"))
+         {
+             const int maxLen = 1024;
+-            const auto connection = QX11Info::connection();
+-            const auto appRootWindow = static_cast<xcb_window_t>(QX11Info::appRootWindow());
+-
++            auto *x11app = qApp->nativeInterface<QNativeInterface::QX11Application>();
++            xcb_connection_t *connection = x11app ? x11app->connection() : nullptr;
++            xcb_window_t appRootWindow = 0;
+             if (connection != nullptr)
+             {
++                const xcb_setup_t *setup = xcb_get_setup(connection);
++                xcb_screen_iterator_t iter = xcb_setup_roots_iterator(setup);
++                appRootWindow = iter.data ? iter.data->root : 0;
+                 auto wmCheckAtom = getAtom(connection, "_NET_SUPPORTING_WM_CHECK");
+                 // Get window manager
+                 auto reply = xcb_get_property_reply(connection,
