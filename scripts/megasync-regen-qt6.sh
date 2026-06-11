@@ -49,6 +49,7 @@ FILES=(
     src/MEGASync/gui/qml/QmlManager.cpp
     src/MEGASync/notifications/linux/Notificator.cpp
     src/MEGASync/node_selector/gui/NodeSelectorTreeView.cpp
+    src/MEGASync/syncs/control/MegaIgnoreManager.cpp
 )
 
 clean_orig() { find src -name '*.orig' -delete; }
@@ -207,6 +208,12 @@ sed -i \
 #     protected initViewItemOption(QStyleOptionViewItem*) method.
 sed -i 's|QStyleOptionViewItem opt = viewOptions();|QStyleOptionViewItem opt;\n    initViewItemOption(\&opt);|' \
     src/MEGASync/node_selector/gui/NodeSelectorTreeView.cpp
+
+# 4p) QTextStream::setCodec was removed in Qt6 — the replacement is
+#     setEncoding(QStringConverter::Utf8). Two call sites in
+#     MegaIgnoreManager.
+sed -i 's|setCodec("UTF-8")|setEncoding(QStringConverter::Utf8)|g' \
+    src/MEGASync/syncs/control/MegaIgnoreManager.cpp
 
 # 5) Diff snapshots → new patch
 OUT="$PATCHDIR/megasync-${PV}-qt6.patch"
