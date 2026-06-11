@@ -48,6 +48,7 @@ FILES=(
     src/MEGASync/gui/ImportMegaLinksDialog.cpp
     src/MEGASync/gui/qml/QmlManager.cpp
     src/MEGASync/notifications/linux/Notificator.cpp
+    src/MEGASync/node_selector/gui/NodeSelectorTreeView.cpp
 )
 
 clean_orig() { find src -name '*.orig' -delete; }
@@ -201,6 +202,11 @@ sed -i \
     -e 's|static int metaType();|static QMetaType metaType();|' \
     -e 's|^int FreedesktopImage::metaType()|QMetaType FreedesktopImage::metaType()|' \
     src/MEGASync/notifications/linux/Notificator.cpp
+
+# 4o) QAbstractItemView::viewOptions() was removed in Qt6 in favour of the
+#     protected initViewItemOption(QStyleOptionViewItem*) method.
+sed -i 's|QStyleOptionViewItem opt = viewOptions();|QStyleOptionViewItem opt;\n    initViewItemOption(\&opt);|' \
+    src/MEGASync/node_selector/gui/NodeSelectorTreeView.cpp
 
 # 5) Diff snapshots → new patch
 OUT="$PATCHDIR/megasync-${PV}-qt6.patch"

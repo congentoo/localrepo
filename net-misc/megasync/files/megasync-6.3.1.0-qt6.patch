@@ -334,3 +334,15 @@
  {
      return qDBusRegisterMetaType<FreedesktopImage>();
  }
+--- a/src/MEGASync/node_selector/gui/NodeSelectorTreeView.cpp
++++ b/src/MEGASync/node_selector/gui/NodeSelectorTreeView.cpp
+@@ -125,7 +125,8 @@
+ 
+     QSize iconSize(16, 16);
+ 
+-    QStyleOptionViewItem opt = viewOptions();
++    QStyleOptionViewItem opt;
++    initViewItemOption(&opt);
+ 
+     opt.rect = rect;
+     opt.rect.setHeight(iconSize.width());
