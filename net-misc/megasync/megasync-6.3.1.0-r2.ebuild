@@ -28,6 +28,7 @@ LICENSE="EULA"
 LICENSE_URL="https://raw.githubusercontent.com/meganz/MEGAsync/master/LICENCE.md"
 SLOT="0"
 IUSE="breakpad dolphin ffmpeg mediainfo nautilus nemo test thunar"
+RESTRICT+=" !test? ( test )"
 
 RDEPEND="
 	>=net-misc/meganz-sdk-10.12.1-r1:=[ffmpeg?,libuv,mediainfo?,qt6,sqlite]
@@ -43,6 +44,11 @@ RDEPEND="
 "
 DEPEND="
 	${RDEPEND}
+	test? (
+		dev-cpp/catch:0
+		dev-cpp/trompeloeil
+		dev-util/breakpad
+	)
 "
 BDEPEND="
 	dev-qt/qttools:6[linguist]
