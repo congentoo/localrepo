@@ -57,7 +57,7 @@ PATCHES=(
 	"${FILESDIR}/${P}-cmake.patch"
 	"${FILESDIR}/${P}-qt6.patch"
 	"${FILESDIR}/${P}-qsslsocket-init-order.patch"
-	"${FILESDIR}/${P}-tests-statemachine.patch"
+	"${FILESDIR}/${P}-tests-link.patch"
 )
 
 src_prepare() {
