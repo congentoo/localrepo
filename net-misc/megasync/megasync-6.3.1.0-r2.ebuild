@@ -45,7 +45,7 @@ RDEPEND="
 DEPEND="
 	${RDEPEND}
 	test? (
-		dev-cpp/catch:0
+		>=dev-cpp/catch-3:0
 		dev-cpp/trompeloeil
 		dev-util/breakpad
 	)
@@ -71,6 +71,17 @@ src_prepare() {
 		-e "/MEGAShellExtNemo/s:.*\(add_subdirectory\):$(usex nemo '' '#')\1:" \
 		-i src/CMakeLists.txt
 	ln -s ../../MEGASync/gui src/MEGAAutoTests/UnitTests/gui
+	if use test; then
+		# Test sources include <catch.hpp> / "catch/catch.hpp", a
+		# Catch2-v2-style compat shim that upstream gets from vcpkg's
+		# catch2 port; Gentoo's dev-cpp/catch does not install it.
+		# 3rdparty/ is already on the UnitTests include path.
+		mkdir -p src/MEGAAutoTests/3rdparty/catch || die
+		echo '#include <catch2/catch_all.hpp>' \
+			> src/MEGAAutoTests/3rdparty/catch.hpp || die
+		cp src/MEGAAutoTests/3rdparty/catch.hpp \
+			src/MEGAAutoTests/3rdparty/catch/catch.hpp || die
+	fi
 	cmake_src_prepare
 }
 
