@@ -58,6 +58,7 @@ PATCHES=(
 	"${FILESDIR}/${P}-qt6.patch"
 	"${FILESDIR}/${P}-qsslsocket-init-order.patch"
 	"${FILESDIR}/${P}-tests-link.patch"
+	"${FILESDIR}/${P}-tests-timestring.patch"
 )
 
 src_prepare() {
