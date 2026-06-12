@@ -70,6 +70,12 @@ src_prepare() {
 		-e "/MEGAShellExtThunar/s:.*\(add_subdirectory\):$(usex thunar '' '#')\1:" \
 		-e "/MEGAShellExtNemo/s:.*\(add_subdirectory\):$(usex nemo '' '#')\1:" \
 		-i src/CMakeLists.txt
+	# install() DESTINATIONs spelled "${CMAKE_INSTALL_BINDIR}/../share/..."
+	# trip CMP0177 dev-warnings on cmake >= 3.31; "bin/../" is a no-op with
+	# the standard relative BINDIR, so drop it.
+	sed -e 's:\${CMAKE_INSTALL_BINDIR}/\.\./::g' \
+		-i src/MEGASync/gui/gui.cmake src/MEGASync/platform/platform.cmake \
+		|| die
 	ln -s ../../MEGASync/gui src/MEGAAutoTests/UnitTests/gui
 	if use test; then
 		# Test sources include <catch.hpp> / "catch/catch.hpp", a
