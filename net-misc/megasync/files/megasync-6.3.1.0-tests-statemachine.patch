@@ -1,0 +1,25 @@
+UnitTests compiles the full desktop app sources, which use QStateMachine
+(control/state_machines/). The main MEGAsync target links Qt6::StateMachine
+(via the qt6 patch) but the test target was missed, so its moc/compile fails
+with "QStateMachine: No such file or directory". Applies on top of the
+cmake and qt6 patches.
+
+--- a/src/MEGAAutoTests/UnitTests/CMakeLists.txt
++++ b/src/MEGAAutoTests/UnitTests/CMakeLists.txt
+@@ -1,7 +1,7 @@
+ cmake_minimum_required(VERSION 3.18)
+ cmake_policy(SET CMP0091 NEW)
+ 
+-find_package(Qt6 REQUIRED COMPONENTS Widgets Core Gui Network Qml Quick QuickWidgets)
++find_package(Qt6 REQUIRED COMPONENTS Widgets Core Gui Network Qml Quick QuickWidgets StateMachine)
+ find_package(sdklib REQUIRED)
+ find_package(PkgConfig REQUIRED)
+ pkg_check_modules(breakpad REQUIRED IMPORTED_TARGET breakpad breakpad-client)
+@@ -99,6 +99,7 @@
+     Qt6::Qml
+     Qt6::Quick
+     Qt6::QuickWidgets
++    Qt6::StateMachine
+     Catch2::Catch2
+     )
+ 
