@@ -1,0 +1,62 @@
+net-misc/megasync — building from our fork
+==========================================
+
+Since 6.3.1.0_p1 this package builds the MEGAsync desktop app from our fork
+(github.com/IvanAnishchuk/MEGAsync, branch qt6-migration) at a pinned tag
+instead of the upstream meganz/MEGAsync tarball plus local patches. The five
+patches the overlay used to carry are now fork commits:
+
+  megasync-6.3.1.0-cmake.patch                -> fdc90a16b
+  megasync-6.3.1.0-qt6.patch                  -> 7aea6d977
+  megasync-6.3.1.0-qsslsocket-init-order.patch-> fca704d1f
+  megasync-6.3.1.0-tests-link.patch           -> baada1382
+  megasync-6.3.1.0-tests-timestring.patch     -> 2fd8446ee
+
+The old sed-heavy src_prepare() is gone too. What the fork replaced:
+  - extension add_subdirectory commenting -> CMake options
+    ENABLE_EXT_{DOLPHIN,NAUTILUS,THUNAR,NEMO} (commit 60729ce4a), driven from
+    USE flags in src_configure().
+  - BINDIR/../ datadir spelling           -> CMAKE_INSTALL_DATADIR (f55268c5c).
+  - UnitTests gui symlink                 -> AUTOUIC_SEARCH_PATHS (unneeded).
+  - catch.hpp vcpkg shim                  -> find_package(Catch2 3) +
+                                             <catch2/catch_all.hpp>.
+
+The ONE piece of Gentoo glue that stays in src_prepare() is the sed that
+redirects the absent SDK submodule's cmake modules path to the installed copy
+at ${EPREFIX}/usr/share/mega/cmake (provided by net-misc/meganz-sdk).
+
+Versioning convention
+---------------------
+  <upstream>_pN  =  upstream release <upstream> plus our fork patch-level N.
+  v6.3.1.0_p1    =  upstream v6.3.1.0 (f5d9c8a) + our fork commits.
+SLOT is "0" (no version arithmetic, unlike the SDK).
+
+SDK dependency
+--------------
+RDEPEND pins >=net-misc/meganz-sdk-10.12.1_p1:=[...] so megasync explicitly
+pulls the fork SDK. The interface it relies on: the installed
+find_package(sdklib) package (/usr/lib*/cmake/sdklib/ + sdklib.pc) and the
+cmake modules at /usr/share/mega/cmake (target of the src_prepare sed).
+
+Re-migration for the next upstream release vNEXT
+------------------------------------------------
+1. In the fork (~/src/MEGAsync):
+     git fetch upstream
+     git rebase --onto <vNEXT> f5d9c8a qt6-migration   # replay our commits
+   Resolve conflicts (qt6/cmake commits touch the build + Qt surface; the
+   hardening commits touch warnings + tests).
+2. Re-verify with the session matrix (GCC + Clang 15/21 UnitTests, ASan/UBSan,
+   warning audit) per ~/src/MEGAsync/CLAUDE.md.
+3. Tag and push a NEW tag v<NEXT>_p1 (never move an existing tag — Manifest
+   DIST hash is pinned).
+4. In this overlay:
+     cp megasync-6.3.1.0_p1.ebuild megasync-<NEXT>_p1.ebuild
+     DISTDIR=/tmp/megadist ebuild megasync-<NEXT>_p1.ebuild manifest
+     (cd ../.. && pkgdev manifest)        # md5-cache
+     emerge -1 =net-misc/megasync-<NEXT>_p1   # validate
+   Bump the SDK dep alongside the SDK re-migration.
+
+Notes
+-----
+- USE=test runs the Catch2 UnitTests under virtx; no MEGA account needed.
+- megasync is a leaf package; nothing depends on it.
