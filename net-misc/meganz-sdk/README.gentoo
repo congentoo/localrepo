@@ -1,0 +1,50 @@
+net-misc/meganz-sdk — building from our fork
+============================================
+
+Since 10.12.1_p1 this package builds the MEGA C++ SDK from our fork
+(github.com/IvanAnishchuk/megasdk, branch qt6-migration) at a pinned, signed
+tag instead of the upstream meganz/sdk tarball plus local patches. The three
+patches the overlay used to carry (cmake, system-libs, qt6) are now the first
+migration commits in the fork, so the ebuild applies no patches.
+
+Versioning convention
+---------------------
+  <upstream>_pN  =  upstream release <upstream> plus our fork patch-level N.
+
+  v10.12.1_p1  ->  upstream v10.12.1 (056f19fa2) + our 10 fork commits.
+
+ver_cut ignores the _pN suffix, so SLOT="0/$((maj*10000+min*100+patch))"
+is unchanged by _pN (10.12.1_p1 -> 0/101201). The consumer net-misc/megasync
+links against that SLOT, so a fork-only re-spin does not force a megasync
+rebuild.
+
+Re-migration for the next upstream release vNEXT
+------------------------------------------------
+1. In the fork (~/src/meganz-sdk):
+     git fetch upstream
+     git rebase --onto vNEXT v10.12.1 qt6-migration   # replay our 10 commits
+   Resolve conflicts (the cmake/qt6/system-libs commits touch the build and
+   Qt surface; the hardening commits touch warnings and tests).
+2. Re-run the hardening matrix (recipes in ~/src/meganz-sdk/CLAUDE.md):
+   GCC + Clang test_unit, ASan/UBSan, the warning audit, and the live-API
+   integration smoke.
+3. Tag and push a NEW tag vNEXT_p1 (never move an existing tag — the Manifest
+   DIST hash is pinned to it).
+4. In this overlay:
+     cp meganz-sdk-10.12.1_p1.ebuild meganz-sdk-vNEXT_p1.ebuild
+     DISTDIR=/tmp/megadist ebuild meganz-sdk-vNEXT_p1.ebuild manifest
+     (cd ../.. && pkgdev manifest)        # md5-cache
+     emerge -1 =net-misc/meganz-sdk-vNEXT_p1   # validate
+   Then bump the SDK dependency in net-misc/megasync alongside its own
+   re-migration.
+
+Notes
+-----
+- The eclass builds shared (cmake.eclass injects BUILD_SHARED_LIBS=ON); the
+  fork's install(EXPORT) requires the shared build. Never add
+  -DBUILD_SHARED_LIBS=OFF.
+- The installed interface megasync consumes: find_package(sdklib) under
+  /usr/lib*/cmake/sdklib/ + sdklib.pc, and the cmake modules under
+  /usr/share/mega/cmake.
+- RESTRICT="test" stays: the SDK integration tests are destructive and need
+  live MEGA accounts.
