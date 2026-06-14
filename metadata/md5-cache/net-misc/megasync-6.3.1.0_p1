@@ -8,10 +8,10 @@ IDEPEND=dev-util/desktop-file-utils x11-misc/shared-mime-info
 INHERIT=virtualx cmake xdg
 IUSE=breakpad dolphin ffmpeg mediainfo nautilus nemo test thunar test
 KEYWORDS=~amd64
-LICENSE=EULA
+LICENSE=MEGA-EULA
 RDEPEND=>=net-misc/meganz-sdk-10.12.1_p1:=[ffmpeg?,libuv,mediainfo?,qt6,sqlite] dev-qt/qtbase:6[concurrent,dbus,gui,network,widgets] dev-qt/qtsvg:6 dev-qt/qtdeclarative:6[widgets] dev-qt/qtscxml:6 nautilus? ( gnome-base/nautilus ) breakpad? ( dev-util/breakpad ) dolphin? ( kde-apps/dolphin ) nemo? ( gnome-extra/nemo ) thunar? ( xfce-base/thunar )
-RESTRICT=primaryuri !test? ( test ) !test? ( test )
+RESTRICT=!test? ( test )
 SLOT=0
 SRC_URI=mirror://githubcl/IvanAnishchuk/MEGAsync/tar.gz/v6.3.1.0_p1 -> megasync-6.3.1.0_p1.tar.gz
 _eclasses_=virtualx	9741d451eb64ea8bb9faee90d68a9b68	toolchain-funcs	58a918e3a42d0156f010dcfd43725be5	flag-o-matic	fd3558f73f6503093adee69adf41020d	multiprocessing	45d0620f25c2f063ad6276ecd9ed9399	ninja-utils	d063ea1900a793f93eb095010d6d9156	xdg-utils	42869b3c8d86a70ef3cf75165a395e09	cmake	c54f532543a549f7318d6c49aaf8e953	xdg	3ef49a87c52c8b77c476351195dfe575
-_md5_=b513cd41c0e44857d4d25b49bceffa26
+_md5_=3d11ba06d1695c874776682866a23aba

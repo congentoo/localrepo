@@ -2,7 +2,8 @@
 <!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
 <pkgmetadata>
 	<maintainer type="person">
-		<email>4nykey@gmail.com</email>
+		<email>ivan@ivananishchuk.net</email>
+		<name>Ivan Anishchuk</name>
 	</maintainer>
 	<use>
 		<flag name="breakpad">Use <pkg>dev-util/breakpad</pkg> as the crash handler</flag>
@@ -12,4 +13,7 @@
 		<flag name="nemo">MEGA Desktop App plugin for <pkg>gnome-extra/nemo</pkg></flag>
 		<flag name="thunar">MEGA Desktop App plugin for <pkg>xfce-base/thunar</pkg></flag>
 	</use>
+	<upstream>
+		<remote-id type="github">IvanAnishchuk/MEGAsync</remote-id>
+	</upstream>
 </pkgmetadata>

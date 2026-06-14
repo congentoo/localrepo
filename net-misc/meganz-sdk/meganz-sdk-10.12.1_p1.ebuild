@@ -15,7 +15,6 @@ else
 		mirror://githubcl/IvanAnishchuk/megasdk/tar.gz/${MY_PV}
 		-> ${P}.tar.gz
 	"
-	RESTRICT="primaryuri"
 	KEYWORDS="~amd64"
 	S="${WORKDIR}/megasdk-${MY_PV#v}"
 	SLOT="0/$(( $(ver_cut 1)*10000 + $(ver_cut 2)*100 + $(ver_cut 3) ))"

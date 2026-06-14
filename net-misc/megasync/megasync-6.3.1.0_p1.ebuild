@@ -15,7 +15,6 @@ else
 		mirror://githubcl/IvanAnishchuk/${MY_PN}/tar.gz/${MY_PV}
 		-> ${P}.tar.gz
 	"
-	RESTRICT="primaryuri"
 	KEYWORDS="~amd64"
 	S="${WORKDIR}/${MY_PN}-${MY_PV#v}"
 fi
@@ -27,11 +26,11 @@ DESCRIPTION="Easy automated syncing with MEGA Cloud Drive"
 # upstream is https://github.com/meganz/MEGAsync
 HOMEPAGE="https://github.com/IvanAnishchuk/MEGAsync"
 
-LICENSE="EULA"
+LICENSE="MEGA-EULA"
 LICENSE_URL="https://raw.githubusercontent.com/meganz/MEGAsync/master/LICENCE.md"
 SLOT="0"
 IUSE="breakpad dolphin ffmpeg mediainfo nautilus nemo test thunar"
-RESTRICT+=" !test? ( test )"
+# virtualx.eclass adds RESTRICT="!test? ( test )" via VIRTUALX_REQUIRED="test"
 
 RDEPEND="
 	>=net-misc/meganz-sdk-10.12.1_p1:=[ffmpeg?,libuv,mediainfo?,qt6,sqlite]

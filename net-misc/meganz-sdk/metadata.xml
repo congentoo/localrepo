@@ -2,7 +2,8 @@
 <!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
 <pkgmetadata>
 	<maintainer type="person">
-		<email>4nykey@gmail.com</email>
+		<email>ivan@ivananishchuk.net</email>
+		<name>Ivan Anishchuk</name>
 	</maintainer>
 	<use>
 		<flag name="freeimage">Enable support for image I/O via <pkg>media-libs/freeimage</pkg></flag>
@@ -10,4 +11,7 @@
 		<flag name="libuv">Support asynchronous I/O via <pkg>dev-libs/libuv</pkg></flag>
 		<flag name="mediainfo">Use <pkg>media-libs/libmediainfo</pkg> for media files</flag>
 	</use>
+	<upstream>
+		<remote-id type="github">IvanAnishchuk/megasdk</remote-id>
+	</upstream>
 </pkgmetadata>
