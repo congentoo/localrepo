@@ -60,6 +60,37 @@ auto-sync = yes
 
 Then: `emerge --sync localrepo`.
 
+## Signing & verification
+
+Commits and the gemato root `Manifest` are GPG-signed with key
+`0xE27325A392D70FFB` (Ivan Anishchuk; public key shipped at
+`metadata/key.asc`).
+
+**Verify on sync** — install the trust anchor and enable commit-signature
+checking:
+
+```bash
+install -Dm644 /var/db/repos/localrepo/metadata/key.asc \
+  /etc/portage/gnupg-keys/localrepo.asc
+```
+```ini
+# add to /etc/portage/repos.conf/localrepo.conf
+sync-git-verify-commit-signature = yes
+sync-openpgp-key-path = /etc/portage/gnupg-keys/localrepo.asc
+```
+
+**Re-sign (maintainer)** — after any version bump or Manifest change, from
+the repo root, then commit the regenerated `Manifest`:
+
+```bash
+~/.local/bin/gemato create -p ebuild -c 100000000 -f -s -k 0xE27325A392D70FFB .
+gpg --verify Manifest   # -> Good signature
+```
+
+`-c 100000000` keeps sub-Manifests uncompressed (this repo's layout); `-f`
+forces the re-sign. Only the root `Manifest` is signed. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for the full workflow.
+
 ## Related overlays
 
 - [llvm15](https://github.com/congentoo/llvm15),
