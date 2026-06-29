@@ -17,12 +17,19 @@ LICENSE="NordVPN"
 SLOT="0"
 KEYWORDS="-* ~amd64 ~arm64"
 
-# TODO: verify that list of RDEPEND is complete
+# RDEPEND verified against the binaries' NEEDED sonames + the .deb's Depends.
+# sqlite/libnl/libcap-ng are direct ELF link deps (scanelf). xsltproc (from
+# libxslt) renders the ovpn .xslt templates; libidn2, procps, iptables and
+# NetworkManager are runtime exec/dlopen deps — portage's scanelf RDEPEND check
+# lists those as "<" (declared but not linked), which is expected, not missing.
 RDEPEND="net-misc/networkmanager
 		net-vpn/networkmanager-openvpn
-		dev-libs/libxml2
+		dev-db/sqlite:3
+		dev-libs/libnl:3
+		dev-libs/libxslt
 		net-dns/libidn2
 		app-misc/ca-certificates
+		sys-libs/libcap-ng
 		sys-process/procps
 		net-firewall/iptables
 		sys-apps/iproute2
