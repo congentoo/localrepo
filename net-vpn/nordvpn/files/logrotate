@@ -1,0 +1,5 @@
+/var/log/nordvpn/daemon {
+    su root nordvpn
+    missingok
+    nocreate
+}
