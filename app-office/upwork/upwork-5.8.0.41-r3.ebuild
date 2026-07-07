@@ -32,7 +32,35 @@ RESTRICT="bindist mirror"
 # the bundle) was removed in the 5.8.0.41-r2 revision: it never worked
 # reliably (native-addon ABI pin + the same GTK conflict). See the news
 # item and commit fabe340 for the archived implementation.
-RDEPEND="x11-libs/libXScrnSaver"
+# Runtime libs the bundled Chromium/Electron blob links against, per portage's
+# install-qa-check NEEDED scan (virtual/libudev in place of the box-specific
+# systemd-utils it resolved to).
+RDEPEND="
+	app-accessibility/at-spi2-core:2
+	dev-libs/expat
+	dev-libs/glib:2
+	dev-libs/nspr
+	dev-libs/nss
+	media-libs/alsa-lib
+	media-libs/mesa
+	net-print/cups
+	sys-apps/dbus
+	virtual/libudev
+	x11-libs/cairo
+	x11-libs/gtk+:3
+	x11-libs/libX11
+	x11-libs/libXScrnSaver
+	x11-libs/libXcomposite
+	x11-libs/libXdamage
+	x11-libs/libXext
+	x11-libs/libXfixes
+	x11-libs/libXi
+	x11-libs/libXinerama
+	x11-libs/libXrandr
+	x11-libs/libxcb
+	x11-libs/libxkbcommon
+	x11-libs/pango
+"
 BDEPEND="app-arch/dpkg"
 
 QA_PREBUILT="*"
