@@ -1,0 +1,33 @@
+Title: upwork: system-electron USE flag removed
+Author: Ivan Anishchuk <ivan@ivananishchuk.net>
+Posted: 2026-07-07
+Revision: 1
+News-Item-Format: 2.0
+Display-If-Installed: app-office/upwork
+
+The system-electron USE flag has been removed from app-office/upwork.
+It attempted to run the app on a slotted system Electron
+(dev-util/electron-bin:36) instead of the bundled binary, by extracting
+app.asar and patching main.js to point native-addon and helper paths at
+/usr/lib/upwork/.
+
+In practice it never worked reliably. Upwork's native addons
+(uta_native.node, cmon) are built against one Electron ABI --
+NODE_MODULE_VERSION 135 for the bundled 36.3.2 -- so only electron-bin
+36.3.2 / 36.4.0 loaded them at all; 37+ failed outright with an ABI
+mismatch. Even a matching slot then hit the same GTK3/GTK4 dlopen abort
+as the bundled path. The upkeep (asar extraction, main.js sed patches,
+and an electron-bin:36 pin upstream keeps moving past) bought a path
+that never produced a working app.
+
+Upwork now installs only its bundled Electron, launched through the
+/usr/bin/upwork wrapper that forces --gtk-version=3. No action is needed
+beyond a normal update; the flag simply no longer exists. If you had
+USE=system-electron set for app-office/upwork in package.use, drop it to
+silence the unmatched-flag notice.
+
+The old implementation -- the asar extractor (files/extract-asar.py),
+the main.js patches, and the electron-36 wrapper (files/upwork-wrapper.sh)
+-- is preserved in git history. See app-office/upwork at commit fabe340,
+the last revision before removal, for anyone who wants to revive it:
+  git show fabe340:app-office/upwork/upwork-5.8.0.41-r1.ebuild

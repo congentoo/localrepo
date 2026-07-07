@@ -9,15 +9,12 @@
 		Upwork Desktop App — the official time tracker and project collaboration
 		tool for Upwork (formerly oDesk/Elance) freelancers and clients.
 
-		By default installs the bundled Electron binary to /opt/Upwork/.
-		With USE=system-electron, extracts the app and runs it on a
-		system-installed Electron (dev-util/electron-bin:36), reducing
-		binary blob size and enabling shared security updates.
+		Installs the bundled Electron binary to /opt/Upwork/ and launches it
+		via the /usr/bin/upwork wrapper (which forces --gtk-version=3).
 	</longdescription>
 	<use>
-		<flag name="system-electron">Use system Electron (dev-util/electron-bin:36)
-			instead of the bundled Electron binary. Reduces install size and
-			shares Chromium security updates across Electron apps.</flag>
+		<flag name="hidpi">Add GDK_SCALE=2 GDK_DPI_SCALE=0.5 to the launcher
+			for 2x HiDPI scaling. Opt-in and display-specific, not universal.</flag>
 	</use>
 	<upstream>
 		<remote-id type="github">congentoo/upwork-dist</remote-id>
