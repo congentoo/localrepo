@@ -101,15 +101,20 @@ src_install() {
 		fperms 0755 /opt/Upwork/chrome-sandbox
 		fperms 0755 /opt/Upwork/chrome_crashpad_handler
 		fperms 0755 /opt/Upwork/cmon
+
+		# Wrapper forcing --gtk-version=3 (see the GTK note above). The
+		# raw /opt/Upwork/upwork aborts on dual-GTK3/GTK4 systems; run
+		# `upwork` (or the menu entry) rather than the binary directly.
+		newbin "${FILESDIR}/upwork-bundled-wrapper.sh" upwork
 	fi
 
 	# Desktop integration
 	domenu usr/share/applications/upwork.desktop
 	doicon -s 128 usr/share/icons/hicolor/128x128/apps/upwork.png
 
-	# Fix desktop file
-	local exec_path="/opt/Upwork/upwork"
-	use system-electron && exec_path="/usr/bin/upwork"
+	# Fix desktop file — always launch via the /usr/bin/upwork wrapper so
+	# the --gtk-version=3 workaround applies to both USE paths.
+	local exec_path="/usr/bin/upwork"
 	sed -i \
 		-e "s|Exec=/opt/Upwork/upwork|Exec=${exec_path}|" \
 		-e 's|Categories=Utility;|Categories=GTK;Network;|' \
@@ -125,6 +130,9 @@ pkg_postinst() {
 		elog "Run with: upwork"
 	else
 		elog "Upwork is using its bundled Electron."
+		elog "Run with: upwork  (the /usr/bin/upwork wrapper passes"
+		elog "--gtk-version=3; the raw /opt/Upwork/upwork aborts on"
+		elog "systems that have both GTK3 and GTK4 installed)."
 		elog "To use system Electron instead, enable USE=system-electron"
 		elog "and install dev-util/electron-bin:36."
 	fi
