@@ -20,7 +20,7 @@
 			shares Chromium security updates across Electron apps.</flag>
 	</use>
 	<upstream>
-		<remote-id type="homepage">https://www.upwork.com/</remote-id>
+		<remote-id type="github">congentoo/upwork-dist</remote-id>
 		<bugs-to>https://support.upwork.com/</bugs-to>
 	</upstream>
 </pkgmetadata>

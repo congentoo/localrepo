@@ -3,7 +3,7 @@
 
 EAPI=8
 
-PYTHON_COMPAT=( python3_{10..14} )
+PYTHON_COMPAT=( python3_{10..15} )
 inherit desktop pax-utils python-any-r1 unpacker xdg-utils
 
 DESCRIPTION="Project collaboration and tracking software for upwork.com"
@@ -15,6 +15,7 @@ HOMEPAGE="https://www.upwork.com/"
 # CDN hash for this version (for reference / manual download):
 UPWORK_HASH="f0de03505cc349f2"
 SRC_URI="https://github.com/congentoo/upwork-dist/releases/download/v${PV}/${PN}_${PV}_amd64.deb"
+S="${WORKDIR}"
 
 LICENSE="Upwork-EULA"
 SLOT="0"
@@ -35,8 +36,6 @@ BDEPEND="
 	system-electron? ( ${PYTHON_DEPS} )
 	app-arch/dpkg
 "
-
-S="${WORKDIR}"
 
 QA_PREBUILT="*"
 
