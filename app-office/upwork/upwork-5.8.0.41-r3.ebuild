@@ -19,13 +19,14 @@ S="${WORKDIR}"
 LICENSE="Upwork-EULA"
 SLOT="0"
 KEYWORDS="~amd64"
-IUSE="hidpi"
 RESTRICT="bindist mirror"
 
 # Upwork ships its own bundled Electron. Chromium dlopens GTK4 at runtime
 # while the bundled Electron is linked against GTK3; on systems with both
 # installed the two collide and GTK aborts ("GTK 2/3 symbols detected ...
-# not supported"). The /usr/bin/upwork wrapper forces --gtk-version=3.
+# not supported"). The /usr/bin/upwork wrapper forces --gtk-version=3 and
+# runs on native Wayland via Ozone (--ozone-platform-hint=auto) so the
+# compositor scales the app and draws proper window decorations.
 #
 # The system-electron USE flag (run on dev-util/electron-bin:36 instead of
 # the bundle) was removed in the 5.8.0.41-r2 revision: it never worked
@@ -54,14 +55,6 @@ src_install() {
 	# /opt/Upwork/upwork aborts on dual-GTK3/GTK4 systems; run `upwork`
 	# (or the menu entry) rather than the binary directly.
 	newbin "${FILESDIR}/upwork-bundled-wrapper.sh" upwork
-
-	if use hidpi; then
-		# Opt-in 2x HiDPI scaling: render at GDK_SCALE=2 then shrink text
-		# back with GDK_DPI_SCALE=0.5. Not universal, but right for this
-		# maintainer's display. Injected before the wrapper's exec line.
-		sed -i '/^exec /i export GDK_SCALE=2 GDK_DPI_SCALE=0.5' \
-			"${ED}/usr/bin/upwork" || die
-	fi
 
 	# Desktop integration
 	domenu usr/share/applications/upwork.desktop
