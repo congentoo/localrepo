@@ -585,7 +585,9 @@ BDEPEND="
 QA_FLAGS_IGNORED="usr/bin/euphonica"
 
 src_prepare() {
-    xdg_src_prepare
+    # xdg_src_prepare is banned in EAPI 8; inline what it did (env reset + default).
+    xdg_environment_reset
+    default
 
     # meson.build overrides CARGO_HOME to ${BUILD_DIR}/cargo-home; symlink it
     # to the eclass CARGO_HOME so cargo sees the vendored-crates config.toml
