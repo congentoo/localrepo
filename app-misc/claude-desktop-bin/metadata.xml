@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+    <maintainer type="person">
+        <email>ivan@ivananishchuk.net</email>
+        <name>Ivan Anishchuk</name>
+    </maintainer>
+    <longdescription lang="en">
+        Claude Desktop is Anthropic's official AI assistant desktop
+        application for Linux. This binary package repackages the first-party
+        .deb published via Anthropic's APT repository, installing the Electron
+        app under /opt with a PATH wrapper and the official desktop entry
+        (including the x-scheme-handler/claude deep-link handler used for
+        sign-in callbacks).
+    </longdescription>
+</pkgmetadata>
