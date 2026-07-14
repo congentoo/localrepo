@@ -6,7 +6,7 @@ EAPI=8
 CHROMIUM_V="138.0.7204.251"
 ELECTRON_MAJOR="$(ver_cut 1)"
 
-inherit desktop unpacker xdg-utils
+inherit unpacker xdg-utils
 
 DESCRIPTION="Cross-platform application development framework (binary)"
 HOMEPAGE="https://www.electronjs.org/"
@@ -14,7 +14,9 @@ SRC_URI="
 	https://github.com/electron/electron/releases/download/v${PV}/electron-v${PV}-linux-x64.zip
 "
 
-LICENSE="MIT chromium-licenses"
+S="${WORKDIR}"
+
+LICENSE="Apache-2.0 Apache-2.0-with-LLVM-exceptions BSD BSD-2 Base64 Boost-1.0 CC-BY-3.0 CC-BY-4.0 Clear-BSD FFT2D FTL MIT"
 # Slot by major version — multiple Electron versions can coexist.
 # Apps depend on a specific slot (e.g. dev-util/electron-bin:36).
 SLOT="${ELECTRON_MAJOR}"
@@ -49,8 +51,6 @@ RDEPEND="
 	x11-libs/pango
 "
 BDEPEND="app-arch/unzip"
-
-S="${WORKDIR}"
 
 # Bundled Chromium/Node.js binaries
 QA_PREBUILT="*"
