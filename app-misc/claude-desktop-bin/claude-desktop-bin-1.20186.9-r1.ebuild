@@ -19,8 +19,13 @@ SLOT="0"
 KEYWORDS="-* ~amd64"
 RESTRICT="mirror strip bindist"
 
+# app-misc/claude-cowork-ovmf-compat: Cowork (the first-party agentic microVM)
+# probes for OVMF firmware only at the Debian paths /usr/share/OVMF/; the shim
+# maps them to Gentoo's edk2-bin so the VM reports supported, instead of pulling
+# an unofficial third-party backend.
 RDEPEND="
 	>=app-accessibility/at-spi2-core-2.46.0:2
+	app-misc/claude-cowork-ovmf-compat
 	dev-libs/expat
 	dev-libs/glib:2
 	dev-libs/nspr
