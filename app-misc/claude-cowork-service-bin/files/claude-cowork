@@ -7,7 +7,16 @@
 supervisor=supervise-daemon
 description="Claude Cowork Service (native Linux backend)"
 command="/usr/bin/cowork-svc-linux"
+
+# Crash-loop protection: give up after respawn_max crashes within respawn_period,
+# mirroring the systemd unit's Restart=on-failure + StartLimit behaviour.
+# supervise-daemon requires respawn_delay*respawn_max <= respawn_period, else it
+# can never reach respawn_max within the window and respawns forever (and warns
+# "decrease --respawn-period to less than 50" — misleading: the real fix is a
+# period >= delay*max, not a smaller one). 5*10=50 <= 60.
 respawn_delay=5
+respawn_max=10
+respawn_period=60
 
 # The daemon spawns the Claude Code CLI, which must reach the desktop session
 # for display, clipboard and D-Bus. supervise-daemon does not carry the login
