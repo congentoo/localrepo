@@ -1,0 +1,9 @@
+DEFINED_PHASES=install
+DESCRIPTION=Debian-path OVMF firmware symlinks so Claude Desktop Cowork finds edk2 on Gentoo
+EAPI=8
+HOMEPAGE=https://claude.ai
+KEYWORDS=~amd64
+LICENSE=public-domain
+RDEPEND=sys-firmware/edk2-bin
+SLOT=0
+_md5_=6ce27701691f393c6b797b7aeeb3ddc8

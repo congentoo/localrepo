@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+    <maintainer type="person">
+        <email>ivan@ivananishchuk.net</email>
+        <name>Ivan Anishchuk</name>
+    </maintainer>
+    <longdescription lang="en">
+        Compatibility symlinks that expose Gentoo's edk2-bin OVMF firmware at the
+        Debian/Ubuntu path /usr/share/OVMF/. Claude Desktop's Cowork feature boots
+        a QEMU microVM and probes only the Debian firmware paths; without them it
+        reports the platform as unsupported (virtualization_tools_missing). This
+        package ships no files of its own beyond the symlinks and is a Gentoo-only
+        shim, not an upstream project.
+    </longdescription>
+</pkgmetadata>
