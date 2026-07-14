@@ -1,0 +1,31 @@
+#!/sbin/openrc-run
+# Claude Cowork Service — native Linux backend for Claude Desktop Cowork.
+# OpenRC user service: control it with `rc-service --user claude-cowork ...`
+# and `rc-update --user add claude-cowork default`. Foreground daemon under
+# supervise-daemon, mirroring the upstream systemd unit's Restart=on-failure.
+
+supervisor=supervise-daemon
+description="Claude Cowork Service (native Linux backend)"
+command="/usr/bin/cowork-svc-linux"
+respawn_delay=5
+
+# The daemon spawns the Claude Code CLI, which must reach the desktop session
+# for display, clipboard and D-Bus. supervise-daemon does not carry the login
+# session's environment, so hand it the session vars explicitly — the same idiom
+# the gpg-agent user service uses. DBUS is derived from XDG_RUNTIME_DIR; the
+# display/compositor vars can't be derived, so forward whatever the session that
+# runs `rc-service --user` exported (this mirrors the systemd unit's
+# import-environment list). Do NOT import the whole session environ: its PATH
+# lacks /lib/rc/bin and breaks OpenRC's ebegin/eend helpers.
+: "${DBUS_SESSION_BUS_ADDRESS:=unix:path=${XDG_RUNTIME_DIR}/bus}"
+export DBUS_SESSION_BUS_ADDRESS
+for _var in WAYLAND_DISPLAY XDG_SESSION_TYPE XDG_CURRENT_DESKTOP DISPLAY \
+		HYPRLAND_INSTANCE_SIGNATURE SWAYSOCK YDOTOOL_SOCKET; do
+	eval "_val=\${${_var}:-}"
+	[ -n "${_val}" ] && export "${_var}"
+done
+unset _var _val
+
+depend() {
+	after dbus
+}
