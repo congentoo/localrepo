@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<email>ivan@ivananishchuk.net</email>
+		<name>Ivan Anishchuk</name>
+	</maintainer>
+	<longdescription>
+		Vendored fork of dev-util/claude-code (in ::gentoo, maintained by Jay
+		Faulkner) so this overlay can track upstream releases ahead of the main
+		tree. Claude Code is an agentic coding tool that lives in your terminal.
+		This copy exists to pull version bumps quickly (e.g. TUI fixes) via
+		scripts/claude-code-update.py.
+	</longdescription>
+	<upstream>
+		<doc>https://code.claude.com/docs/en/overview</doc>
+		<remote-id type="github">anthropics/claude-code</remote-id>
+	</upstream>
+</pkgmetadata>

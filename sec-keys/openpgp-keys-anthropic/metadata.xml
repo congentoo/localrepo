@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<email>ivan@ivananishchuk.net</email>
+		<name>Ivan Anishchuk</name>
+	</maintainer>
+	<longdescription>
+		The OpenPGP public key that signs Claude Code release manifests
+		(manifest.json.sig). Used by dev-util/claude-code[verify-sig] to verify
+		release provenance. Key: Anthropic Claude Code Release Signing
+		&lt;security@anthropic.com&gt;, fingerprint
+		31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE.
+	</longdescription>
+</pkgmetadata>
