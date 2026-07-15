@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<email>anishchuk.ia@gmail.com</email>
+		<name>Ivan Anishchuk</name>
+	</maintainer>
+	<longdescription lang="en">
+		Jitsi Meet Desktop is the Electron client for Jitsi Meet video
+		conferencing, built from TypeScript/JavaScript source and run against a
+		system Electron install rather than a bundled binary. Build dependencies
+		are vendored as an offline node_modules tarball so the sandbox build needs
+		no network; the one native addon (@jitsi/robotjs) is compiled from source.
+	</longdescription>
+	<upstream>
+		<remote-id type="github">jitsi/jitsi-meet-electron</remote-id>
+	</upstream>
+</pkgmetadata>
