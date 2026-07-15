@@ -65,9 +65,20 @@ src_unpack() {
 
 src_prepare() {
 	default
+
+	local robotjs="node_modules/@jitsi/robotjs"
 	# Compile @jitsi/robotjs from source (src_compile); drop upstream's prebuilt
 	# binaries so node-gyp-build resolves the freshly built build/Release/*.node.
-	rm -rf node_modules/@jitsi/robotjs/prebuilds || die
+	rm -rf "${robotjs}"/prebuilds || die
+
+	# robotjs's xdisplay.c calls strdup() but never includes <string.h>, so with
+	# GCC 14+ (implicit function declarations are errors) the addon fails to
+	# build. Add the missing include and define _GNU_SOURCE so glibc exposes
+	# strdup regardless of the compiler's default -std.
+	sed -i '/#include <stdlib.h>/a #include <string.h> /* for strdup() */' \
+		"${robotjs}"/src/xdisplay.c || die
+	sed -i "s/'target_name': 'robotjs',/'target_name': 'robotjs',\n    'defines': [ '_GNU_SOURCE' ],/" \
+		"${robotjs}"/binding.gyp || die
 }
 
 src_compile() {
