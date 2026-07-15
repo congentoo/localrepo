@@ -1,0 +1,36 @@
+Disable the electron-updater self-update check. This is a distro package:
+updates come through the package manager, and electron-updater has no release
+feed here, so on every launch checkForUpdatesAndNotify() only spams the log
+("APPIMAGE env is not defined", "checkForUpdatesAndNotify called, downloadPromise
+is null"). Drop the import, the logger wiring, and the call.
+--- a/main.ts
++++ b/main.ts
+@@ -17,7 +17,6 @@
+ import isDev from 'electron-is-dev';
+ import log from 'electron-log';
+ import electronReload from 'electron-reload';
+-import { autoUpdater } from 'electron-updater';
+ import windowStateKeeper from 'electron-window-state';
+ import * as path from 'path';
+ import * as URL from 'url';
+@@ -57,7 +56,6 @@
+     app.commandLine.appendSwitch('enable-features', 'WebRTCPipeWireCapturer');
+ }
+ 
+-autoUpdater.logger = log;
+ log.transports.file.level = 'info';
+ 
+ // Enable context menu so things like copy and paste work in input fields.
+@@ -192,10 +190,8 @@
+     // Application menu.
+     setApplicationMenu();
+ 
+-    // Check for Updates.
+-    if (!process.mas) {
+-        autoUpdater.checkForUpdatesAndNotify();
+-    }
++    // Update checks are disabled: this is a distro build, updates come via the
++    // package manager and electron-updater has no feed here anyway.
+ 
+     // Load the previous window state with fallback to defaults.
+     const windowState = windowStateKeeper({
