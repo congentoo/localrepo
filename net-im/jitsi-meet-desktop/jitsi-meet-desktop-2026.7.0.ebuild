@@ -56,6 +56,12 @@ BDEPEND="
 
 # robotjs is built from source below; nothing here is a shipped prebuilt binary.
 
+PATCHES=(
+	# Present a plain Chrome UA to the in-app Google sign-in popup so Google's
+	# OAuth stops rejecting it with HTTP 403 (upstream ships no UA workaround).
+	"${FILESDIR}"/${P}-google-auth-ua.patch
+)
+
 src_unpack() {
 	unpack "${P}.tar.gz"
 	# Drop the vendored node_modules into the source tree.
