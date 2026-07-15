@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<email>anishchuk.ia@gmail.com</email>
+		<name>Ivan Anishchuk</name>
+	</maintainer>
+	<longdescription lang="en">
+		Zulip Desktop is the official desktop client for Zulip team chat, built
+		from JavaScript source and run against a system Electron install rather
+		than a bundled binary. Build dependencies are vendored as an offline
+		node_modules tarball so the sandbox build needs no network.
+	</longdescription>
+	<upstream>
+		<remote-id type="github">zulip/zulip-desktop</remote-id>
+	</upstream>
+</pkgmetadata>

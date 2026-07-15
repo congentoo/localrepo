@@ -1,0 +1,15 @@
+BDEPEND=net-libs/nodejs
+DEFINED_PHASES=compile install postinst postrm preinst unpack
+DESCRIPTION=Desktop client for Zulip team chat (from source, system Electron)
+EAPI=8
+HOMEPAGE=https://zulip.com/ https://github.com/zulip/zulip-desktop
+IDEPEND=dev-util/desktop-file-utils x11-misc/shared-mime-info
+INHERIT=desktop wrapper xdg
+KEYWORDS=~amd64
+LICENSE=0BSD Apache-2.0 BSD BSD-2 BlueOak-1.0.0 CC-BY-3.0 CC-BY-4.0 CC0-1.0 ISC MIT MIT-0 MPL-2.0 PSF-2.4 Unicode-DFS-2016 WTFPL-2
+RDEPEND=dev-util/electron-bin:42
+RESTRICT=mirror
+SLOT=0
+SRC_URI=https://github.com/zulip/zulip-desktop/archive/refs/tags/v5.12.4.tar.gz -> zulip-desktop-5.12.4.tar.gz https://github.com/congentoo/zulip-desktop-dist/releases/download/v5.12.4/zulip-desktop-5.12.4-node_modules.tar.xz
+_eclasses_=desktop	e447b5f77146d69797e9f03ff177f3f1	wrapper	ebaa3beeb43f7e533872b6c37168c7ad	xdg-utils	42869b3c8d86a70ef3cf75165a395e09	xdg	3ef49a87c52c8b77c476351195dfe575
+_md5_=86bfa935b5885c7ae1dfbccffa8b375c
