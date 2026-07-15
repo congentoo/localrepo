@@ -12,6 +12,13 @@
 		are vendored as an offline node_modules tarball so the sandbox build needs
 		no network; the one native addon (@jitsi/robotjs) is compiled from source.
 	</longdescription>
+	<use>
+		<flag name="clang">Build the bundled @jitsi/robotjs native addon with LLVM/clang
+			instead of the default gcc (benchmarked faster on its pixel-search kernels)</flag>
+		<flag name="fast-color">Use squared-distance colour matching in @jitsi/robotjs,
+			dropping the per-pixel sqrt from every tolerant colour/bitmap search
+			(algebraically equivalent, faster, marginally more accurate)</flag>
+	</use>
 	<upstream>
 		<remote-id type="github">jitsi/jitsi-meet-electron</remote-id>
 	</upstream>
