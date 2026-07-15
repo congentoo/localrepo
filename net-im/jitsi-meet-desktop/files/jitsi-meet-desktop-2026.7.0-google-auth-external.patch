@@ -1,0 +1,26 @@
+diff --git a/main.ts b/main.ts
+index a3f201d..1e9c27f 100644
+--- a/main.ts
++++ b/main.ts
+@@ -52,6 +52,21 @@ app.commandLine.appendSwitch('disable-features', disabledFeatures.join(','));
+ // Enable Opus RED field trial.
+ app.commandLine.appendSwitch('force-fieldtrials', 'WebRTC-Audio-Red-For-Opus/Enabled/');
+ 
++// Google's OAuth refuses embedded/Electron popups (HTTP 403), so the in-app
++// "Sign in with Google" window fails. Send it to the system browser instead;
++// the OAuth flow returns to the app through the jitsi-meet:// callback, which
++// the installed .desktop registers as an x-scheme-handler.
++const GOOGLE_AUTH_URL = /^https:\/\/(?:www\.)?accounts\.google\.com\//;
++
++app.on('web-contents-created', (_event, contents) => {
++    contents.on('did-create-window', (childWindow, { url }) => {
++        if (GOOGLE_AUTH_URL.test(url)) {
++            childWindow.close();
++            openExternalLink(url);
++        }
++    });
++});
++
+ // Wayland: Enable optional PipeWire support.
+ if (!app.commandLine.hasSwitch('enable-features')) {
+     app.commandLine.appendSwitch('enable-features', 'WebRTCPipeWireCapturer');

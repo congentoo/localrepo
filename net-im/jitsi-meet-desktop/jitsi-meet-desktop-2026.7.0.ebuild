@@ -57,9 +57,10 @@ BDEPEND="
 # robotjs is built from source below; nothing here is a shipped prebuilt binary.
 
 PATCHES=(
-	# Present a plain Chrome UA to the in-app Google sign-in popup so Google's
-	# OAuth stops rejecting it with HTTP 403 (upstream ships no UA workaround).
-	"${FILESDIR}"/${P}-google-auth-ua.patch
+	# Route the in-app Google sign-in to the system browser (its OAuth 403s in an
+	# embedded Electron popup); the flow returns via the jitsi-meet:// callback
+	# registered by the .desktop entry below. Upstream ships no workaround.
+	"${FILESDIR}"/${P}-google-auth-external.patch
 )
 
 src_unpack() {
@@ -127,6 +128,9 @@ src_install() {
 	make_wrapper "${PN}" "electron-${ELECTRON_SLOT} ${dest}"
 
 	newicon -s 512 resources/icon.png "${PN}.png"
-	make_desktop_entry "${PN}" "Jitsi Meet" "${PN}" \
-		"Network;VideoConference;AudioVideo;Audio;Video;"
+	# %u + the jitsi-meet:// scheme handler let the browser hand OAuth callbacks
+	# (and jitsi-meet:// links) back to the app.
+	make_desktop_entry "${PN} %u" "Jitsi Meet" "${PN}" \
+		"Network;VideoConference;AudioVideo;Audio;Video;" \
+		"MimeType=x-scheme-handler/jitsi-meet;"
 }
