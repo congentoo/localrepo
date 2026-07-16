@@ -790,7 +790,10 @@ KEYWORDS="~amd64"
 #   fast-color  - squared-distance colour matching: drops the per-pixel sqrt from every
 #                 tolerant colour/bitmap search (~20-33% faster, and marginally more
 #                 accurate). Edits vendored robotjs source; see the patch header.
-IUSE="clang fast-color"
+# debug drives electron-is-dev: without it the wrapper pins ELECTRON_IS_DEV=0 so the
+# unpackaged from-source app runs as a release (no electron-reload "no hard resets"
+# spam, no auto devtools, no WebRTC-Internals window); with it, dev mode is restored.
+IUSE="clang debug fast-color"
 # clang needs exactly one LLVM slot picked (llvm-r2 provides the constraint).
 REQUIRED_USE="clang? ( ${LLVM_REQUIRED_USE} )"
 
@@ -933,16 +936,18 @@ src_install() {
 	doins -r node_modules
 
 	# Launch under system Electron 43; electron reads package.json -> build/main.js.
-	make_wrapper "${PN}" "electron-${ELECTRON_SLOT} ${dest}"
+	# ELECTRON_IS_DEV=0 unless USE=debug: the app is unpackaged (app.isPackaged is
+	# false), which electron-is-dev otherwise reads as dev mode.
+	make_wrapper "${PN}" "env ELECTRON_IS_DEV=$(usex debug 1 0) electron-${ELECTRON_SLOT} ${dest}"
 
 	newicon -s 512 resources/icon.png "${PN}.png"
 	# %u + the jitsi-meet:// scheme handler let the browser hand OAuth callbacks
 	# (and jitsi-meet:// links) back to the app. StartupWMClass must equal the
-	# Wayland app_id Electron emits -- productName "Jitsi Meet" -> "jitsi-meet" --
-	# so GNOME ties the running window to this .desktop for its icon (native-
-	# Wayland Electron reports "electron" otherwise). The id tracks package.json
-	# productName, so revisit it if that changes.
+	# app_id Electron emits so GNOME/Xfce tie the running window (and grouped
+	# task-list button) to this .desktop for its icon and name. Electron takes the
+	# app_id from package.json "desktopName" -> "org.jitsi.jitsi-meet"; revisit if
+	# that field changes.
 	make_desktop_entry "${PN} %u" "Jitsi Meet" "${PN}" \
 		"Network;VideoConference;AudioVideo;Audio;Video;" \
-		$'MimeType=x-scheme-handler/jitsi-meet;\nStartupWMClass=jitsi-meet'
+		$'MimeType=x-scheme-handler/jitsi-meet;\nStartupWMClass=org.jitsi.jitsi-meet'
 }

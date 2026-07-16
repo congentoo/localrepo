@@ -1051,6 +1051,11 @@ S="${WORKDIR}/${P}"
 LICENSE="Apache-2.0"
 SLOT="0"
 KEYWORDS="~amd64"
+# debug drives electron-is-dev: without it the wrapper pins ELECTRON_IS_DEV=0 so the
+# unpackaged from-source app runs as a release rather than dev mode; with it, dev
+# mode is restored. (Window loading keys off app.isPackaged, not this, so pinning
+# it off only trims dev extras -- it can't break the renderer.)
+IUSE="debug"
 
 # System Electron 42 supplies the runtime. gatemaker + uuid are the only
 # externalized node deps; everything else is bundled into out/ by electron-vite.
@@ -1121,14 +1126,15 @@ src_install() {
 	doins -r node_modules/uuid
 
 	# Launch under system Electron 42; electron reads package.json -> out/main.
-	make_wrapper "${PN}" "electron-${ELECTRON_SLOT} ${dest}"
+	# ELECTRON_IS_DEV=0 unless USE=debug: the app is unpackaged (app.isPackaged is
+	# false), which electron-is-dev otherwise reads as dev mode.
+	make_wrapper "${PN}" "env ELECTRON_IS_DEV=$(usex debug 1 0) electron-${ELECTRON_SLOT} ${dest}"
 
 	newicon -s 512 build/zulip.png "${PN}.png"
-	# StartupWMClass must equal the Wayland app_id Electron emits -- productName
-	# "Zulip" lowercased -> "zulip" -- so GNOME ties the running window to this
-	# .desktop and shows its icon. Native-Wayland Electron reports app_id
-	# "electron" by default (--class / app.setName don't override it); the id
-	# comes from package.json productName, so revisit this if that changes.
+	# StartupWMClass must equal the app_id Electron emits so GNOME/Xfce tie the
+	# running window (and grouped task-list button) to this .desktop for its icon
+	# and name. Electron has no package.json "desktopName" here, so the app_id
+	# falls back to productName "Zulip" -> "zulip"; revisit if that changes.
 	make_desktop_entry "${PN}" "Zulip" "${PN}" "Network;InstantMessaging;Chat;" \
 		"StartupWMClass=zulip"
 }
