@@ -1124,5 +1124,11 @@ src_install() {
 	make_wrapper "${PN}" "electron-${ELECTRON_SLOT} ${dest}"
 
 	newicon -s 512 build/zulip.png "${PN}.png"
-	make_desktop_entry "${PN}" "Zulip" "${PN}" "Network;InstantMessaging;Chat;"
+	# StartupWMClass must equal the Wayland app_id Electron emits -- productName
+	# "Zulip" lowercased -> "zulip" -- so GNOME ties the running window to this
+	# .desktop and shows its icon. Native-Wayland Electron reports app_id
+	# "electron" by default (--class / app.setName don't override it); the id
+	# comes from package.json productName, so revisit this if that changes.
+	make_desktop_entry "${PN}" "Zulip" "${PN}" "Network;InstantMessaging;Chat;" \
+		"StartupWMClass=zulip"
 }

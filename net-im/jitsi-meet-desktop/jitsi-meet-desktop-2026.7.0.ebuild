@@ -937,8 +937,12 @@ src_install() {
 
 	newicon -s 512 resources/icon.png "${PN}.png"
 	# %u + the jitsi-meet:// scheme handler let the browser hand OAuth callbacks
-	# (and jitsi-meet:// links) back to the app.
+	# (and jitsi-meet:// links) back to the app. StartupWMClass must equal the
+	# Wayland app_id Electron emits -- productName "Jitsi Meet" -> "jitsi-meet" --
+	# so GNOME ties the running window to this .desktop for its icon (native-
+	# Wayland Electron reports "electron" otherwise). The id tracks package.json
+	# productName, so revisit it if that changes.
 	make_desktop_entry "${PN} %u" "Jitsi Meet" "${PN}" \
 		"Network;VideoConference;AudioVideo;Audio;Video;" \
-		"MimeType=x-scheme-handler/jitsi-meet;"
+		$'MimeType=x-scheme-handler/jitsi-meet;\nStartupWMClass=jitsi-meet'
 }
