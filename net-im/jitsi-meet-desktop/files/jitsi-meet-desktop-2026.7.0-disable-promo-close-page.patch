@@ -1,0 +1,23 @@
+Drop the 8x8 "Jitsi as a Service" promotional close page.
+
+After a meeting ends, meet.jit.si shows a full-screen "Build a video solution
+for your workflow" / "Start building" upsell for 8x8's paid JaaS platform --
+unnecessary spam for a desktop client. The close page is gated by the
+interfaceConfig flag SHOW_PROMOTIONAL_CLOSE_PAGE, which the client already
+controls: we pass interfaceConfigOverwrite into JitsiMeetExternalAPI, so add the
+flag there. (This also removes the "Continue with Google" path that 403'd, so no
+extra main-process routing for it is needed.)
+--- a/app/features/conference/components/Conference.tsx
++++ b/app/features/conference/components/Conference.tsx
+@@ -158,7 +158,11 @@
+         };
+
+         const interfaceConfigOverwrite = {
+-            SHOW_CHROME_EXTENSION_BANNER: false
++            SHOW_CHROME_EXTENSION_BANNER: false,
++
++            // Drop the 8x8 "Jitsi as a Service" promotional close page shown
++            // after a meeting -- unnecessary upsell spam for a desktop client.
++            SHOW_PROMOTIONAL_CLOSE_PAGE: false
+         };
+         let jwt;

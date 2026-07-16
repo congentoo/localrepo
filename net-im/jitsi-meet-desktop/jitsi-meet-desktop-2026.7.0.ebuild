@@ -833,6 +833,9 @@ PATCHES=(
 	# "Pair device" button (navigator.hid.requestDevice) actually pairs a headset;
 	# Electron shows no HID chooser without a main-process handler. Upstream lacks it.
 	"${FILESDIR}"/${P}-webhid-call-control.patch
+	# Suppress the 8x8 JaaS promotional close page (interfaceConfigOverwrite ->
+	# SHOW_PROMOTIONAL_CLOSE_PAGE) -- post-meeting upsell spam.
+	"${FILESDIR}"/${P}-disable-promo-close-page.patch
 )
 
 pkg_setup() {

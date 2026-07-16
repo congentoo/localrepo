@@ -1,83 +1,22 @@
-Route in-app Google sign-in to the system browser.
-
-Google's OAuth returns HTTP 403 in an embedded/Electron window, so any in-app
-"Sign in with Google" is broken. Send anything that reaches accounts.google.com
-to the system browser instead; the flow returns via the jitsi-meet:// callback
-the installed .desktop registers.
-
-Two paths are covered. The Settings "Sign in with Google" opens a popup whose
-initial URL is already accounts.google.com -- caught by did-create-window. The
-8x8 "Jitsi as a Service" post-meeting promo ("Start building" -> "Continue with
-Google") instead opens a popup on an 8x8 URL that only then redirects to Google,
-so did-create-window never sees a google URL; catch that with
-will-redirect / will-navigate / will-frame-navigate. A WeakSet keyed on the
-popup window de-dupes the two paths and is never populated with the persistent
-launcher/meeting windows, so their repeat logins keep working.
+diff --git a/main.ts b/main.ts
+index a3f201d..1e9c27f 100644
 --- a/main.ts
 +++ b/main.ts
-@@ -52,6 +52,69 @@
+@@ -52,6 +52,21 @@ app.commandLine.appendSwitch('disable-features', disabledFeatures.join(','));
  // Enable Opus RED field trial.
  app.commandLine.appendSwitch('force-fieldtrials', 'WebRTC-Audio-Red-For-Opus/Enabled/');
-
-+// Google's OAuth refuses embedded/Electron windows (HTTP 403), so any in-app
-+// "Sign in with Google" fails there. Route every navigation that reaches
-+// accounts.google.com to the system browser instead; the OAuth flow returns to
-+// the app through the jitsi-meet:// callback, which the installed .desktop
-+// registers as an x-scheme-handler.
-+//
-+// Two paths need catching: the Settings "Sign in with Google" opens a popup
-+// straight at accounts.google.com (did-create-window), while the 8x8 "Jitsi as
-+// a Service" post-meeting promo opens a popup on an 8x8 URL that only then
-+// redirects to Google (will-redirect / will-navigate / will-frame-navigate).
+ 
++// Google's OAuth refuses embedded/Electron popups (HTTP 403), so the in-app
++// "Sign in with Google" window fails. Send it to the system browser instead;
++// the OAuth flow returns to the app through the jitsi-meet:// callback, which
++// the installed .desktop registers as an x-scheme-handler.
 +const GOOGLE_AUTH_URL = /^https:\/\/(?:www\.)?accounts\.google\.com\//;
 +
-+// Popups already handed to the browser, so did-create-window and the navigation
-+// events can't double-open the same one. Only ever holds popups (which are then
-+// closed) -- the persistent launcher/meeting windows are never added, so their
-+// future logins keep working.
-+const routedGoogleAuthPopups = new WeakSet<BrowserWindow>();
-+
-+const routeGoogleAuthToBrowser = (contents: Electron.WebContents, url: string) => {
-+    const win = BrowserWindow.fromWebContents(contents);
-+    const isPopup = Boolean(win) && win !== mainWindow && win !== meetingWindow;
-+
-+    if (isPopup && win) {
-+        if (routedGoogleAuthPopups.has(win)) {
-+            return;
-+        }
-+        routedGoogleAuthPopups.add(win);
-+    }
-+
-+    openExternalLink(url);
-+
-+    if (isPopup && win) {
-+        win.close();
-+    }
-+};
-+
 +app.on('web-contents-created', (_event, contents) => {
-+    // Popup opened straight at Google (the Settings "Sign in with Google").
 +    contents.on('did-create-window', (childWindow, { url }) => {
 +        if (GOOGLE_AUTH_URL.test(url)) {
-+            routeGoogleAuthToBrowser(childWindow.webContents, url);
-+        }
-+    });
-+
-+    // Deferred path: a window/frame that started elsewhere navigates or
-+    // redirects to Google (the 8x8 JaaS promo signup).
-+    const onNavigate = (event: Electron.Event, url: string) => {
-+        if (GOOGLE_AUTH_URL.test(url)) {
-+            event.preventDefault();
-+            routeGoogleAuthToBrowser(contents, url);
-+        }
-+    };
-+
-+    contents.on('will-navigate', onNavigate);
-+    contents.on('will-redirect', onNavigate);
-+    contents.on('will-frame-navigate', event => {
-+        if (GOOGLE_AUTH_URL.test(event.url)) {
-+            event.preventDefault();
-+            routeGoogleAuthToBrowser(contents, event.url);
++            childWindow.close();
++            openExternalLink(url);
 +        }
 +    });
 +});
