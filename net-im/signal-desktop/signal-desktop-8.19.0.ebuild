@@ -2458,12 +2458,13 @@ src_install() {
 	local item
 	for item in \
 		package.json bundles config _locales stylesheets images fonts sounds \
-		build node_modules packages \
-		background.html about.html screenShare.html settings.html \
-		permissions_popup.html debug_log.html loading.html call_diagnostic.html
+		build node_modules packages
 	do
 		cp -a "${item}" "${ED}${dest}/" || die "installing ${item} failed"
 	done
+	# Top-level HTML entrypoints. The exact set drifts between versions (8.19.0
+	# dropped settings.html), so ship whatever is present rather than enumerate.
+	cp -a ./*.html "${ED}${dest}/" || die "installing html entrypoints failed"
 	dodir "${dest}/sticker-creator"
 	cp -a sticker-creator/dist "${ED}${dest}/sticker-creator/" || die
 
