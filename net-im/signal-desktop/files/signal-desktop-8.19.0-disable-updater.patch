@@ -1,0 +1,20 @@
+Disable Signal Desktop's built-in auto-updater for the from-source Gentoo build.
+
+Signal is installed to a read-only system path and updated via the package
+manager (emerge), so its electron auto-updater must never run. autoUpdateDisabled()
+already returns true for our layout because the app runs unpacked
+(app.isPackaged === false), but pin it to true unconditionally so the updater
+stays disabled even if the app is ever asar-packed.
+
+--- a/ts/updater/index.main.ts
++++ b/ts/updater/index.main.ts
+@@ -68,5 +68,8 @@
+ }
+
+ function autoUpdateDisabled() {
+-  return !app.isPackaged || !config.get('updatesEnabled');
++  // Gentoo (net-im/signal-desktop, from-source): updates are managed by the
++  // system package manager (emerge); never let Signal's auto-updater run
++  // against a read-only /usr install. Unconditionally disabled.
++  return true;
+ }

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<email>ivan@ivananishchuk.net</email>
+		<name>Ivan Anishchuk</name>
+	</maintainer>
+	<longdescription lang="en">
+		Signal Desktop is the desktop client for the Signal private messenger,
+		built from source and run against a system Electron install rather than a
+		bundled binary. Every pnpm dependency is fetched individually from
+		registry.npmjs.org and assembled offline in the sandbox; the native
+		modules (libsignal-client, sqlcipher) ride prebuilt inside their npm
+		distfiles, and ringrtc's prebuilt is carried as its own distfile. The
+		in-app auto-updater is disabled -- update via the package manager.
+	</longdescription>
+	<upstream>
+		<remote-id type="github">signalapp/Signal-Desktop</remote-id>
+		<bugs-to>https://github.com/signalapp/Signal-Desktop/issues</bugs-to>
+	</upstream>
+</pkgmetadata>
