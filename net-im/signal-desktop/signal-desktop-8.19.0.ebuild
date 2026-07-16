@@ -2475,10 +2475,13 @@ src_install() {
 
 	newicon -s 512 build/icons/png/512x512.png "${PN}.png"
 	# StartupWMClass must equal the app_id Electron emits so the shell ties the
-	# running window to this .desktop (icon + grouping). Electron derives it from
-	# productName "Signal"; confirm on a real session if window-icon grouping is off.
+	# running window to this .desktop for its icon (native-Wayland Electron has no
+	# per-window icon -- the compositor keys off the xdg_toplevel app_id). Electron
+	# derives it from the app name lowercased, not productName "Signal": the main
+	# process only sets a Windows AUMID, so the Linux fallback is "signal" -- which
+	# is exactly the StartupWMClass upstream's own electron-builder config ships.
 	make_desktop_entry "${PN}" "Signal" "${PN}" "Network;InstantMessaging;Chat;" \
-		"StartupWMClass=Signal"
+		"StartupWMClass=signal"
 }
 
 pkg_postinst() {
