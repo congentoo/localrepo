@@ -2474,14 +2474,20 @@ src_install() {
 	make_wrapper "${PN}" "env NODE_ENV=production electron-${ELECTRON_SLOT} ${dest}"
 
 	newicon -s 512 build/icons/png/512x512.png "${PN}.png"
+	# %u + the sgnl:// / signalcaptcha:// scheme handlers let the browser hand
+	# Signal links (contact and group invites, the registration captcha callback)
+	# back to the app. Signal registers both via app.setAsDefaultProtocolClient and
+	# reads the URL off argv on second-instance (the Linux path), so the launcher
+	# only has to pass it (%u) and advertise the MIME types.
+	#
 	# StartupWMClass must equal the app_id Electron emits so the shell ties the
 	# running window to this .desktop for its icon (native-Wayland Electron has no
 	# per-window icon -- the compositor keys off the xdg_toplevel app_id). Electron
 	# derives it from the app name lowercased, not productName "Signal": the main
 	# process only sets a Windows AUMID, so the Linux fallback is "signal" -- which
 	# is exactly the StartupWMClass upstream's own electron-builder config ships.
-	make_desktop_entry "${PN}" "Signal" "${PN}" "Network;InstantMessaging;Chat;" \
-		"StartupWMClass=signal"
+	make_desktop_entry "${PN} %u" "Signal" "${PN}" "Network;InstantMessaging;Chat;" \
+		$'MimeType=x-scheme-handler/sgnl;x-scheme-handler/signalcaptcha;\nStartupWMClass=signal'
 }
 
 pkg_postinst() {
