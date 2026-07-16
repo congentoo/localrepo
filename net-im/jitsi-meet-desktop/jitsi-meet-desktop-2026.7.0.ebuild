@@ -829,6 +829,10 @@ PATCHES=(
 	# Drop electron-updater's launch-time self-update check -- pointless for a
 	# distro build, and it only spams the log.
 	"${FILESDIR}"/${P}-disable-updater.patch
+	# Wire up WebHID device selection so the Settings -> Audio -> Call control ->
+	# "Pair device" button (navigator.hid.requestDevice) actually pairs a headset;
+	# Electron shows no HID chooser without a main-process handler. Upstream lacks it.
+	"${FILESDIR}"/${P}-webhid-call-control.patch
 )
 
 pkg_setup() {

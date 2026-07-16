@@ -1,0 +1,67 @@
+Make the Settings -> Audio -> Call control -> "Pair device" button work.
+
+That button is jitsi-meet's WebHID call-control feature: it calls
+navigator.hid.requestDevice() to pair a headset whose physical buttons drive
+the call (answer/hang-up/mute). In a plain browser that pops Chromium's native
+HID chooser, but Electron suppresses that chooser -- the main process must
+answer the session's 'select-hid-device' event and grant the HID permission, or
+requestDevice() resolves with nothing and the button silently does nothing.
+Upstream jitsi-meet-electron never wired this up, so it's broken in their builds
+too. Register the handlers on the default session (shared by every window here);
+scope the permission grant to deviceType 'hid' so camera/microphone and other
+permissions keep their default handling.
+--- a/main.ts
++++ b/main.ts
+@@ -10,7 +10,8 @@
+     BrowserWindow,
+     Menu,
+     app,
+-    ipcMain
++    ipcMain,
++    session
+ } from 'electron';
+ import contextMenu from 'electron-context-menu';
+ import debug from 'electron-debug';
+@@ -355,6 +356,32 @@
+ }
+
+ /**
++ * Wire up WebHID device selection for jitsi-meet's "Call control -> Pair
++ * device" feature. Electron never shows Chromium's native HID chooser, so
++ * navigator.hid.requestDevice() resolves with nothing unless the main process
++ * answers the session's 'select-hid-device' event and grants the HID
++ * permission -- without this the "Pair device" button silently does nothing.
++ * Registered on the default session, which every window here shares.
++ */
++function setupWebHidCallControl() {
++    const { defaultSession } = session;
++
++    // jitsi-meet already constrained requestDevice() to telephony-capable HID
++    // devices, so the first offered entry is the one to pair.
++    defaultSession.on('select-hid-device', (event, details, callback) => {
++        event.preventDefault();
++        callback(details.deviceList[0]?.deviceId);
++    });
++
++    // Grant the chosen HID device. Scoped to deviceType 'hid' so media and
++    // other permissions keep their default handling (this can't loosen
++    // camera/microphone access).
++    defaultSession.setDevicePermissionHandler(
++        details => details.deviceType === 'hid'
++    );
++}
++
++/**
+  * Handler for application protocol links to initiate a conference.
+  *
+  * @param {string} fullProtocolCall - The protocol call (e.g. jitsi-meet://test).
+@@ -426,6 +453,9 @@
+
+ app.on('ready', createJitsiMeetWindow);
+
++// Answer WebHID device selection so "Call control -> Pair device" works.
++app.on('ready', setupWebHidCallControl);
++
+ if (isDev) {
+     app.on('ready', createWebRTCInternalsWindow);
+ }
