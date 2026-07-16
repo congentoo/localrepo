@@ -192,8 +192,7 @@ def regenerate_node_patches(srcdir, version):
 
 def validate_source_patches(srcdir, version):
     """Dry-run the upstream-source patches (kept as files, not regenerated)."""
-    for base in ("google-auth-external", "disable-updater", "webhid-call-control",
-                 "disable-promo-close-page"):
+    for base in ("google-auth-external", "disable-updater", "disable-promo-close-page"):
         p = os.path.join(FILESDIR, f"jitsi-meet-desktop-{version}-{base}.patch")
         if not os.path.exists(p):
             print(f"note: {os.path.basename(p)} absent, skipping")
