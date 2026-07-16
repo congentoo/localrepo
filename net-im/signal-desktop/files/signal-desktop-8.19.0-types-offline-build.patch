@@ -1,0 +1,24 @@
+Disable @signalapp/types' publint + attw checks for the offline Gentoo build.
+
+tsdown's publint and attw (arethetypeswrong) validators pack the package into a
+tarball via the package manager, which makes corepack try to DOWNLOAD pnpm from
+registry.npmjs.org -- impossible in the network-isolated ebuild sandbox (the
+build dies with "corepack is about to download ... EAI_AGAIN"). These are
+publish-time export validators only; the compiled dist/ that the app consumes
+does not need them.
+
+--- a/packages/types/tsdown.config.mjs
++++ b/packages/types/tsdown.config.mjs
+@@ -12,6 +12,10 @@
+     esm: {},
+     cjs: {},
+   },
+-  publint: true,
+-  attw: true,
++  // Gentoo from-source offline build: publint + attw (arethetypeswrong) pack
++  // the package via the package manager, which makes corepack fetch pnpm over
++  // the network -- impossible in the ebuild sandbox. They are publish-time
++  // validation only; the compiled dist/ does not need them.
++  publint: false,
++  attw: false,
+ });

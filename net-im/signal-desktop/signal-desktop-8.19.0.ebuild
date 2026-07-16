@@ -2342,6 +2342,9 @@ QA_PREBUILT="
 PATCHES=(
 	# Pin the auto-updater off: Signal is updated via emerge, never in-place.
 	"${FILESDIR}"/${P}-disable-updater.patch
+	# Drop @signalapp/types' publint/attw checks -- they pack via corepack, which
+	# would fetch pnpm over the network (impossible in the sandbox).
+	"${FILESDIR}"/${P}-types-offline-build.patch
 )
 
 pkg_setup() {
@@ -2384,12 +2387,7 @@ src_prepare() {
 		--config.node-linker=hoisted --config.verify-deps-before-run=false \
 		install --frozen-lockfile --offline --ignore-scripts \
 		--store-dir "${T}/pnpm-store" || die "pnpm install failed"
-
-	# Place the ringrtc prebuilt native lib where its runtime loader expects it
-	# (dist/ringrtc/Native.js -> require('../../build/<platform>/libringrtc-<arch>.node')),
-	# replacing the fetch-prebuild download that --ignore-scripts skipped.
-	tar -xf "${DISTDIR}/signal-ringrtc-desktop-${RINGRTC_PV}.tar.gz" \
-		-C node_modules/@signalapp/ringrtc/ || die "ringrtc prebuilt placement failed"
+	# (ringrtc's prebuilt is placed in src_compile, after prune -- see there.)
 }
 
 src_compile() {
@@ -2407,6 +2405,17 @@ src_compile() {
 		--config.node-linker=hoisted --config.verify-deps-before-run=false
 	)
 
+	# Signal's package.json scripts call `pnpm ...` internally (e.g.
+	# build:rolldown:prod = `pnpm build:rolldown --minify`). Those resolve `pnpm`
+	# from PATH -- the system corepack shim, which tries to DOWNLOAD pnpm 11.5.2
+	# over the network. Shim `pnpm` to the vendored one (config flags baked in),
+	# first on PATH, so every nested call stays offline.
+	mkdir -p "${T}/pnpm-bin"
+	printf '#!/bin/sh\nexec node "%s" --config.node-linker=hoisted --config.verify-deps-before-run=false "$@"\n' \
+		"${WORKDIR}/package/bin/pnpm.cjs" > "${T}/pnpm-bin/pnpm" || die
+	chmod +x "${T}/pnpm-bin/pnpm" || die
+	local -x PATH="${T}/pnpm-bin:${PATH}"
+
 	# Workspace TS packages ship no dist/ (their prepare/preinstall build was
 	# skipped by --ignore-scripts). @signalapp/windows-ucv is require()d
 	# unconditionally by the main process on Linux, so build both dists.
@@ -2423,10 +2432,19 @@ src_compile() {
 		|| die "sticker-creator build failed"
 
 	# Drop devDependencies so src_install ships a lean runtime node_modules
-	# (~340M vs ~1.5G). Keeps the prebuilt .node modules and the runtime
+	# (~220M vs ~1.5G). Keeps the prebuilt .node modules and the runtime
 	# workspace deps; --ignore-scripts avoids re-running the postinstall.
 	"${pnpm[@]}" --config.confirm-modules-purge=false \
 		prune --prod --ignore-scripts || die "prune --prod failed"
+
+	# Place the ringrtc prebuilt native lib AFTER prune: prune re-links
+	# @signalapp/ringrtc from the store (no build/*.node in it) and would wipe an
+	# earlier placement. Its loader is dist/ringrtc/Native.js ->
+	# require('../../build/<platform>/libringrtc-<arch>.node'); runtime-only, so
+	# it isn't needed earlier. --no-same-owner: the tarball records a uid/gid a
+	# root build (CI) can't restore -- harmless for the portage user, safe always.
+	tar --no-same-owner -xf "${DISTDIR}/signal-ringrtc-desktop-${RINGRTC_PV}.tar.gz" \
+		-C node_modules/@signalapp/ringrtc/ || die "ringrtc prebuilt placement failed"
 }
 
 src_install() {
