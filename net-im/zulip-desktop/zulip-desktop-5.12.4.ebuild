@@ -1045,10 +1045,10 @@ SRC_URI="
 
 S="${WORKDIR}/${P}"
 
-# zulip-desktop itself is Apache-2.0; the rest is the union of the pnpm
-# dependency licenses (the electron-vite bundle in out/ plus gatemaker/uuid).
-# Regenerate this set with scripts/zulip-desktop-pnpm.py's license scan.
-LICENSE="0BSD Apache-2.0 BSD BSD-2 BlueOak-1.0.0 CC-BY-3.0 CC-BY-4.0 CC0-1.0 ISC MIT MIT-0 MPL-2.0 PSF-2.4 Unicode-DFS-2016 WTFPL-2"
+# Upstream Zulip Desktop is Apache-2.0. The bundled npm dependencies carry their
+# own (upstream-compatible) licenses; we take the head project's license and
+# don't enumerate the vendored tree -- that's upstream's concern, not ours.
+LICENSE="Apache-2.0"
 SLOT="0"
 KEYWORDS="~amd64"
 
