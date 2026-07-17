@@ -2364,9 +2364,18 @@ src_prepare() {
 	# Assemble node_modules offline from the per-dependency SRC_URI tarballs:
 	# rewrite every pnpm-lock resolution to its local distfile, then let the
 	# pinned pnpm install from those with no network.
-	#   --config.node-linker=hoisted         flat node_modules (workspace deps
-	#                                         become relative symlinks into
-	#                                         packages/, shipped in src_install)
+	#   --config.node-linker=isolated        pnpm's default symlinked layout. NOT
+	#                                         hoisted: the hoisted linker nests a
+	#                                         second esbuild under node_modules/vite/
+	#                                         and races its temp->final rename
+	#                                         (ERR_PNPM_ENOENT ~1/6 installs; pnpm
+	#                                         #10179, unfixed through v11). isolated
+	#                                         keeps every copy in .pnpm/ behind
+	#                                         symlinks -- no concurrent rename of a
+	#                                         shared dir, so the race can't occur.
+	#                                         cp -a in src_install ships .pnpm plus
+	#                                         the symlinks intact; the @signalapp/*
+	#                                         workspace links still resolve.
 	#   --config.verify-deps-before-run=false pnpm 11's verifyDepsBeforeRun is
 	#                                         `prompt` here and would abort a
 	#                                         non-interactive run; these two
@@ -2384,7 +2393,7 @@ src_prepare() {
 	local -x npm_config_update_notifier="false"
 	local -x CI="true"
 	node "${WORKDIR}/package/bin/pnpm.cjs" \
-		--config.node-linker=hoisted --config.verify-deps-before-run=false \
+		--config.node-linker=isolated --config.verify-deps-before-run=false \
 		install --frozen-lockfile --offline --ignore-scripts \
 		--store-dir "${T}/pnpm-store" || die "pnpm install failed"
 	# (ringrtc's prebuilt is placed in src_compile, after prune -- see there.)
@@ -2402,7 +2411,7 @@ src_compile() {
 	SOURCE_DATE_EPOCH="$(stat -c %Y package.json)" || die
 	local pnpm=(
 		node "${WORKDIR}/package/bin/pnpm.cjs"
-		--config.node-linker=hoisted --config.verify-deps-before-run=false
+		--config.node-linker=isolated --config.verify-deps-before-run=false
 	)
 
 	# Signal's package.json scripts call `pnpm ...` internally (e.g.
@@ -2411,7 +2420,7 @@ src_compile() {
 	# over the network. Shim `pnpm` to the vendored one (config flags baked in),
 	# first on PATH, so every nested call stays offline.
 	mkdir -p "${T}/pnpm-bin"
-	printf '#!/bin/sh\nexec node "%s" --config.node-linker=hoisted --config.verify-deps-before-run=false "$@"\n' \
+	printf '#!/bin/sh\nexec node "%s" --config.node-linker=isolated --config.verify-deps-before-run=false "$@"\n' \
 		"${WORKDIR}/package/bin/pnpm.cjs" > "${T}/pnpm-bin/pnpm" || die
 	chmod +x "${T}/pnpm-bin/pnpm" || die
 	local -x PATH="${T}/pnpm-bin:${PATH}"
