@@ -12,6 +12,13 @@
 			instead of shipping the prebuilt .node that rides in its npm
 			distfile. Pulls in a Rust toolchain and vendored crates.
 		</flag>
+		<flag name="libsignal-source">
+			Build @signalapp/libsignal-client's native module (the Rust neon
+			cdylib and its bundled BoringSSL fork) from the upstream source
+			instead of shipping the prebuilt .node that rides in its npm
+			distfile. Pulls in a Rust toolchain, cmake, protobuf and clang, and
+			roughly doubles the build (a full BoringSSL compile plus cargo).
+		</flag>
 	</use>
 	<longdescription lang="en">
 		Signal Desktop is the desktop client for the Signal private messenger,
@@ -19,9 +26,9 @@
 		bundled binary. Every pnpm dependency is fetched individually from
 		registry.npmjs.org and assembled offline in the sandbox; the native
 		modules (libsignal-client, sqlcipher) ride prebuilt inside their npm
-		distfiles (sqlcipher optionally built from source via
-		USE=sqlcipher-source), and ringrtc's prebuilt is carried as its own
-		distfile. The
+		distfiles (either optionally built from source via
+		USE=libsignal-source / USE=sqlcipher-source), and ringrtc's prebuilt is
+		carried as its own distfile. The
 		in-app auto-updater is disabled -- update via the package manager.
 	</longdescription>
 	<upstream>

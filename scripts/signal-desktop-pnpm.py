@@ -16,26 +16,48 @@ it). The build-time helper (files/pnpm-vendor-lock.py) REPLACES that URL with a
 
 Given an upstream checkout (or fetched lockfile), this produces:
   * the PNPM_TARBALLS SRC_URI block (unique registry tarballs, sorted),
-  * the pinned pnpm-CLI SRC_URI line (from package.json "packageManager"), and
+  * the pinned pnpm-CLI SRC_URI line (from package.json "packageManager"),
   * the ringrtc prebuilt SRC_URI line + RINGRTC_PV (the one native module whose
     prebuilt is NOT inside its npm tarball -- ringrtc's install script downloads
     it; under our offline --ignore-scripts build we carry it as its own distfile
-    and place it in src_prepare).
+    and place it in src_prepare), and
+  * (optional) the merged CRATES/GIT_CRATES block for the native-from-source USE
+    flags -- pass --libsignal-src / --sqlcipher-src pointing at those upstream
+    checkouts and it runs pycargoebuild on each, unioning the crate sets the two
+    flags share. Regenerates deterministically what was once hand-transcribed.
 
 Usage:
   signal-desktop-pnpm.py --srcdir <checkout> [--srcuri-out FILE]
+  signal-desktop-pnpm.py --srcdir <checkout> \\
+      --libsignal-src <libsignal-checkout> --sqlcipher-src <node-sqlcipher-checkout> \\
+      --native-crates-out crates.txt
 """
 import argparse
 import json
 import os
 import re
+import subprocess
 import sys
+import tempfile
 import urllib.request
 
 FILESDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                         "..", "net-im", "signal-desktop", "files")
 REGISTRY = "https://registry.npmjs.org/"
 RINGRTC_NPM = "@signalapp/ringrtc"
+
+# The optional native-from-source USE flags (sqlcipher-source, libsignal-source)
+# build these @signalapp modules from upstream Rust instead of the prebuilt .node
+# shipped in their npm tarball. The ebuild vendors ONE combined CRATES/GIT_CRATES
+# set -- both flags share ${CARGO_CRATE_URIS} -- so this regenerates the union of
+# both, deterministically, instead of hand-transcribing pycargoebuild output on
+# every bump (see plans/2026-07-17-signal-desktop-libsignal-source-recipe.md).
+# name -> (npm package whose lock version pins the matching checkout tag,
+#          Rust crate dir within that checkout to run pycargoebuild on)
+NATIVE_SOURCES = {
+    "libsignal": ("@signalapp/libsignal-client", "rust/bridge/node"),
+    "sqlcipher": ("@signalapp/sqlcipher", "deps/extension"),
+}
 
 
 def distname(name, version):
@@ -167,6 +189,86 @@ def ringrtc_line(srcdir):
     return ver, f"\t{prebuild_url} -> {dn}", sha256
 
 
+def run_pycargoebuild(cratedir):
+    """Run pycargoebuild on a Rust crate dir, return the generated ebuild text.
+
+    pycargoebuild reads the crate's Cargo.lock and emits the CRATES= / GIT_CRATES=
+    blocks (fetching each crate to read its license -- an online step, same as the
+    pnpm/ringrtc lookups). We only parse those two blocks back out; -o writes to a
+    throwaway file we read and delete.
+    """
+    if not os.path.isdir(cratedir):
+        sys.exit(f"crate dir not found: {cratedir}")
+    fd, out = tempfile.mkstemp(suffix=".ebuild")
+    os.close(fd)
+    try:
+        try:
+            subprocess.run(["pycargoebuild", "-o", out, cratedir], check=True)
+        except FileNotFoundError:
+            sys.exit("pycargoebuild not found (emerge dev-util/pycargoebuild)")
+        except subprocess.CalledProcessError as e:
+            sys.exit(f"pycargoebuild failed on {cratedir}: exit {e.returncode}")
+        with open(out) as f:
+            return f.read()
+    finally:
+        os.unlink(out)
+
+
+def parse_crate_blocks(text):
+    """pycargoebuild output text -> (set of `name@version`, {git_crate: spec})."""
+    crates = set()
+    m = re.search(r'^CRATES="\n(.*?)\n"', text, re.S | re.M)
+    if m:
+        crates = {ln.strip() for ln in m.group(1).splitlines() if ln.strip()}
+    git = {}
+    gm = re.search(r"declare -A GIT_CRATES=\(\n(.*?)\n\)", text, re.S)
+    if gm:
+        for ln in gm.group(1).splitlines():
+            lm = re.match(r"\s*\[([^\]]+)\]='(.*)'\s*$", ln)
+            if lm:
+                git[lm.group(1)] = lm.group(2)
+    return crates, git
+
+
+def emit_native_crates(checkouts):
+    """checkouts: {name: crate_dir}. Union CRATES and merge GIT_CRATES across all.
+
+    Returns (block_string, n_crates, n_git). Dedups exact name@version (keeping
+    differing versions of the same crate) and dies on a GIT_CRATES key that two
+    sources pin to different specs.
+    """
+    all_crates = set()
+    all_git = {}
+    for name, cratedir in sorted(checkouts.items()):
+        crates, git = parse_crate_blocks(run_pycargoebuild(cratedir))
+        if not crates:
+            sys.exit(f"{name}: pycargoebuild emitted no CRATES ({cratedir})")
+        all_crates |= crates
+        for key, spec in git.items():
+            if all_git.get(key, spec) != spec:
+                sys.exit(f"GIT_CRATES conflict for {key}: "
+                         f"{all_git[key]} vs {spec}")
+            all_git[key] = spec
+    lines = ['CRATES="']
+    lines += [f"\t{c}" for c in sorted(all_crates)]
+    lines.append('"')
+    lines.append("declare -A GIT_CRATES=(")
+    lines += [f"\t[{k}]='{all_git[k]}'" for k in sorted(all_git)]
+    lines.append(")")
+    return "\n".join(lines), len(all_crates), len(all_git)
+
+
+def native_lock_versions(pkgs):
+    """Pull the npm versions of the native modules from the parsed lock packages,
+    so the operator can confirm the provided checkouts match the ebuild's *_PV."""
+    want = {npm: name for name, (npm, _) in NATIVE_SOURCES.items()}
+    found = {}
+    for name, version, _url in pkgs:
+        if name in want:
+            found[want[name]] = version
+    return found
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--srcdir", required=True,
@@ -174,6 +276,14 @@ def main():
     ap.add_argument("--srcuri-out", help="write the PNPM_TARBALLS block here")
     ap.add_argument("--no-ringrtc", action="store_true",
                     help="skip the ringrtc registry lookup (offline)")
+    ap.add_argument("--libsignal-src",
+                    help="signalapp/libsignal checkout (regenerates the "
+                         "USE=libsignal-source crates via pycargoebuild)")
+    ap.add_argument("--sqlcipher-src",
+                    help="signalapp/node-sqlcipher checkout (regenerates the "
+                         "USE=sqlcipher-source crates via pycargoebuild)")
+    ap.add_argument("--native-crates-out",
+                    help="write the merged CRATES+GIT_CRATES block here")
     args = ap.parse_args()
 
     lock = os.path.join(args.srcdir, "pnpm-lock.yaml")
@@ -194,6 +304,30 @@ def main():
     if not args.no_ringrtc:
         rr_ver, rr_src, rr_sha = ringrtc_line(args.srcdir)
         print(f"\n# RINGRTC_PV: {rr_ver}  (sha256 {rr_sha})\n{rr_src}")
+
+    # Regenerate the native-from-source crate union (sqlcipher-source +
+    # libsignal-source share one CRATES/GIT_CRATES set). The lock versions below
+    # are the *_PV the ebuild must carry -- confirm the provided checkouts sit on
+    # those tags. BSSL_COMMIT (boring's google/boringssl pin) is not in the lock;
+    # keep it in step with the recipe on a libsignal bump.
+    checkouts = {}
+    if args.libsignal_src:
+        checkouts["libsignal"] = os.path.join(
+            args.libsignal_src, NATIVE_SOURCES["libsignal"][1])
+    if args.sqlcipher_src:
+        checkouts["sqlcipher"] = os.path.join(
+            args.sqlcipher_src, NATIVE_SOURCES["sqlcipher"][1])
+    if checkouts:
+        for name, ver in sorted(native_lock_versions(pkgs).items()):
+            print(f"# lock pins {name}: {ver}")
+        cblock, nc, ng = emit_native_crates(checkouts)
+        if args.native_crates_out:
+            with open(args.native_crates_out, "w") as f:
+                f.write(cblock + "\n")
+            print(f"wrote native CRATES+GIT_CRATES ({nc} crates, {ng} git-crates)"
+                  f" to {args.native_crates_out}")
+        else:
+            print(f"\n{cblock}")
 
 
 if __name__ == "__main__":
