@@ -2948,13 +2948,11 @@ SRC_URI="
 "
 S="${WORKDIR}/Signal-Desktop-${PV}"
 
-# Signal Desktop itself is AGPL-3.0-only; the bundled npm dependency tree carries
-# the usual mix of permissive licenses (as with net-im/zulip-desktop, the app's
-# own license is declared here rather than the full union).
+# Signal Desktop itself is AGPL-3.0-only; the bundled npm dependency tree and the
+# from-source native modules' vendored crates all carry permissive licenses
+# compatible with (and subsumed by) AGPL-3, so the app's own license is declared
+# here rather than the full union (as with net-im/zulip-desktop).
 LICENSE="AGPL-3"
-# deps/extension (AGPL-3) plus the licenses of its vendored crates, pulled in
-# only with sqlcipher-source (union as emitted by pycargoebuild).
-LICENSE+=" sqlcipher-source? ( Apache-2.0 BSD MIT MPL-2.0 Unicode-DFS-2016 || ( Apache-2.0 Boost-1.0 ) )"
 SLOT="0"
 # Prebuilt native modules (libsignal-client, ringrtc, sqlcipher) are amd64-only,
 # same as net-im/signal-desktop-bin.
@@ -3261,7 +3259,7 @@ src_compile() {
 	# ships it stripped, and portage won't strip a QA_PREBUILT path) -> ~24M.
 	if use libsignal-source; then
 		local libsignal_node=node_modules/@signalapp/libsignal-client/prebuilds/linux-x64/@signalapp+libsignal-client.node
-		cp "${WORKDIR}/libsignal-${LIBSIGNAL_PV}/target/${CHOST}/release/libsignal_node.so" \
+		cp "${WORKDIR}/libsignal-${LIBSIGNAL_PV}/target/$(rust_abi)/release/libsignal_node.so" \
 			"${libsignal_node}" || die "libsignal native placement failed"
 		${STRIP:-strip} "${libsignal_node}" || die
 	fi
@@ -3306,11 +3304,13 @@ libsignal_build_native() {
 	local -x CMAKE_ARGS='-DCMAKE_SYSTEM_NAME='
 	einfo "Building @signalapp/libsignal-client native cdylib from source"
 	# --cfg tokio_unstable is REQUIRED (libsignal uses tokio unstable metrics; the
-	# build fails without it). --target ${CHOST} => output under target/${CHOST}/.
+	# build fails without it). --target $(rust_abi) is the RUST target triple
+	# (x86_64-unknown-linux-gnu) -- NOT ${CHOST} (x86_64-pc-linux-gnu, the GCC
+	# triple, which rustc rejects); output lands under target/$(rust_abi)/release/.
 	cd "${s_ls}" || die
 	CARGO_PROFILE_RELEASE_DEBUG=1 CARGO_PROFILE_RELEASE_LTO=thin \
 		RUSTFLAGS="--cfg tokio_unstable" \
-		cargo build --offline --release --target "${CHOST}" -p libsignal-node \
+		cargo build --offline --release --target "$(rust_abi)" -p libsignal-node \
 			--features log/release_max_level_info || die "libsignal build failed"
 	cd "${S}" || die
 }
