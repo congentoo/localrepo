@@ -14,9 +14,105 @@ PNPM_PV=11.5.2
 # src_prepare. (libsignal-client + sqlcipher prebuilds ride inside their npm
 # distfiles and load via node-gyp-build.)
 RINGRTC_PV=2.69.7
+# @signalapp/sqlcipher's native .node ships prebuilt inside its npm distfile;
+# with USE=sqlcipher-source we build it from the upstream source instead
+# (github signalapp/node-sqlcipher v${SQLCIPHER_PV} -- whose npm package ships
+# NO source, only prebuilds/). Its C++ N-API addon links a Rust crypto-provider
+# staticlib (deps/extension); those crates are vendored via the cargo eclass
+# below. Builds on stable Rust (the upstream nightly pin is CI habit).
+SQLCIPHER_PV=3.3.9
+CRATES="
+	aes@0.8.4
+	anstream@0.6.15
+	anstyle-parse@0.2.5
+	anstyle-query@1.1.1
+	anstyle-wincon@3.0.4
+	anstyle@1.0.8
+	bitflags@2.6.0
+	block-buffer@0.10.4
+	block-padding@0.3.3
+	cbc@0.1.2
+	cbindgen@0.27.0
+	cc@1.1.24
+	cfg-if@1.0.0
+	cipher@0.4.4
+	clap@4.5.20
+	clap_builder@4.5.20
+	clap_lex@0.7.2
+	colorchoice@1.0.2
+	cpufeatures@0.2.14
+	crypto-common@0.1.6
+	digest@0.10.7
+	equivalent@1.0.1
+	errno@0.3.9
+	fastrand@2.1.1
+	generic-array@0.14.7
+	getrandom@0.2.15
+	hashbrown@0.15.0
+	heck@0.4.1
+	hmac@0.12.1
+	indexmap@2.6.0
+	inout@0.1.3
+	is_terminal_polyfill@1.70.1
+	itoa@1.0.11
+	libc@0.2.161
+	linux-raw-sys@0.4.14
+	log@0.4.22
+	memchr@2.7.4
+	once_cell@1.20.2
+	pbkdf2@0.12.2
+	proc-macro2@1.0.88
+	quote@1.0.37
+	rand_core@0.6.4
+	rustix@0.38.37
+	ryu@1.0.18
+	serde@1.0.210
+	serde_derive@1.0.210
+	serde_json@1.0.129
+	serde_spanned@0.6.8
+	sha1@0.10.6
+	sha2-asm@0.6.4
+	sha2@0.10.8
+	shlex@1.3.0
+	strsim@0.11.1
+	subtle@2.6.1
+	syn@2.0.79
+	tempfile@3.13.0
+	tinyvec@1.8.0
+	tinyvec_macros@0.1.1
+	toml@0.8.19
+	toml_datetime@0.6.8
+	toml_edit@0.22.22
+	typenum@1.17.0
+	unicode-ident@1.0.13
+	unicode-normalization@0.1.24
+	unicode-segmentation@1.12.0
+	utf8parse@0.2.2
+	version_check@0.9.5
+	wasi@0.11.0+wasi-snapshot-preview1
+	windows-sys@0.52.0
+	windows-sys@0.59.0
+	windows-targets@0.52.6
+	windows_aarch64_gnullvm@0.52.6
+	windows_aarch64_msvc@0.52.6
+	windows_i686_gnu@0.52.6
+	windows_i686_gnullvm@0.52.6
+	windows_i686_msvc@0.52.6
+	windows_x86_64_gnu@0.52.6
+	windows_x86_64_gnullvm@0.52.6
+	windows_x86_64_msvc@0.52.6
+	winnow@0.6.20
+"
+declare -A GIT_CRATES=(
+	[signal-tokenizer]='https://github.com/signalapp/Signal-FTS5-Extension;a2a00359b1c0987e9b167855ebf0cd93342fd26e;Signal-FTS5-Extension-%commit%'
+)
 PYTHON_COMPAT=( python3_{11..15} )
 
-inherit desktop python-any-r1 wrapper xdg
+# cargo is OPTIONAL here: only USE=sqlcipher-source pulls Rust and vendors the
+# crates above, and CARGO_OPTIONAL stops the eclass exporting its own phase
+# functions (this ebuild drives the vendored build by hand in src_compile).
+CARGO_OPTIONAL=1
+inherit cargo desktop python-any-r1 wrapper xdg
 
 DESCRIPTION="Private messenger by Signal (from source, system Electron)"
 HOMEPAGE="https://signal.org/ https://github.com/signalapp/Signal-Desktop"
@@ -2275,6 +2371,10 @@ SRC_URI="
 	${PNPM_TARBALLS}
 	https://registry.npmjs.org/pnpm/-/pnpm-${PNPM_PV}.tgz
 	https://build-artifacts.signal.org/libraries/ringrtc-desktop-build-v${RINGRTC_PV}.tar.gz -> signal-ringrtc-desktop-${RINGRTC_PV}.tar.gz
+	sqlcipher-source? (
+		https://github.com/signalapp/node-sqlcipher/archive/refs/tags/v${SQLCIPHER_PV}.tar.gz -> node-sqlcipher-${SQLCIPHER_PV}.tar.gz
+		${CARGO_CRATE_URIS}
+	)
 "
 S="${WORKDIR}/Signal-Desktop-${PV}"
 
@@ -2282,10 +2382,18 @@ S="${WORKDIR}/Signal-Desktop-${PV}"
 # the usual mix of permissive licenses (as with net-im/zulip-desktop, the app's
 # own license is declared here rather than the full union).
 LICENSE="AGPL-3"
+# deps/extension (AGPL-3) plus the licenses of its vendored crates, pulled in
+# only with sqlcipher-source (union as emitted by pycargoebuild).
+LICENSE+=" sqlcipher-source? ( Apache-2.0 BSD MIT MPL-2.0 Unicode-DFS-2016 || ( Apache-2.0 Boost-1.0 ) )"
 SLOT="0"
 # Prebuilt native modules (libsignal-client, ringrtc, sqlcipher) are amd64-only,
 # same as net-im/signal-desktop-bin.
 KEYWORDS="-* amd64"
+
+# Build @signalapp/sqlcipher's native module from source (Rust crypto extension
+# + C++ N-API addon) instead of shipping its prebuilt .node. Off by default:
+# the prebuilt (SLSA-provenance-backed on npm) keeps the build lean.
+IUSE="sqlcipher-source"
 
 # System Electron 42 supplies the chromium/GUI runtime (it pulls the X11/GTK/nss
 # stack). The @signalapp native .node modules ship prebuilt; the ringrtc prebuilt
@@ -2330,6 +2438,7 @@ RDEPEND="
 BDEPEND="
 	net-libs/nodejs
 	${PYTHON_DEPS}
+	sqlcipher-source? ( ${RUST_DEPEND} )
 "
 
 # Prebuilt native .node modules -- suppress the "not a Gentoo-built binary" QA
@@ -2351,11 +2460,37 @@ pkg_setup() {
 	python-any-r1_pkg_setup
 }
 
+# Vendor node-sqlcipher/deps/extension's Rust crates for the sqlcipher-source
+# build. This is cargo_src_unpack's crate path scoped to the .crate files --
+# calling the eclass function directly would also `unpack` every one of the
+# ~2000 pnpm .tgz distfiles that must stay in DISTDIR for the offline install.
+sqlcipher_src_unpack() {
+	unpack "node-sqlcipher-${SQLCIPHER_PV}.tar.gz"
+	mkdir -p "${ECARGO_VENDOR}" || die
+	local archive shasum pkg crates=()
+	for archive in ${A}; do
+		[[ ${archive} == *.crate ]] && crates+=( "${archive}" )
+		# the git-crate (signal-tokenizer) archive -> ${WORKDIR}/<dir>, where
+		# cargo_gen_config's [patch] points it.
+		[[ ${archive} == *.gh.tar.gz ]] && unpack "${archive}"
+	done
+	pushd "${DISTDIR}" >/dev/null || die
+	printf '%s\0' "${crates[@]}" | xargs -0 -n1 tar -x -C "${ECARGO_VENDOR}" -f || die
+	while read -rd '' shasum archive; do
+		pkg=${archive%.crate}
+		printf '{\n\t"package": "%s",\n\t"files": {}\n}\n' "${shasum}" \
+			> "${ECARGO_VENDOR}/${pkg}/.cargo-checksum.json" || die
+	done < <(sha256sum -z "${crates[@]}" || die)
+	popd >/dev/null || die
+	cargo_gen_config
+}
+
 src_unpack() {
 	# Only the upstream source and the pnpm CLI are unpacked; the per-dependency
 	# pnpm tarballs and the ringrtc prebuilt stay in DISTDIR, consumed below.
 	unpack "${P}.tar.gz"
 	unpack "pnpm-${PNPM_PV}.tgz"
+	use sqlcipher-source && sqlcipher_src_unpack
 }
 
 src_prepare() {
@@ -2459,6 +2594,14 @@ src_compile() {
 	"${pnpm[@]}" --filter signal-art-creator run build \
 		|| die "sticker-creator build failed"
 
+	# USE=sqlcipher-source: build @signalapp/sqlcipher's native N-API addon from
+	# the upstream source (Rust crypto staticlib via cargo + C++ addon + bundled
+	# SQLCipher amalgamation via node-gyp), offline against the vendored crates and
+	# system node headers. Built BEFORE prune (node-gyp + node-addon-api are still
+	# in node_modules) and stashed in ${T}; the actual placement into node_modules
+	# happens after prune (below), like ringrtc, since prune restores the prebuilt.
+	use sqlcipher-source && sqlcipher_build_native
+
 	# Drop devDependencies so src_install ships a lean runtime node_modules
 	# (~220M vs ~1.5G). Keeps the prebuilt .node modules and the runtime
 	# workspace deps; --ignore-scripts avoids re-running the postinstall.
@@ -2473,6 +2616,34 @@ src_compile() {
 	# root build (CI) can't restore -- harmless for the portage user, safe always.
 	tar --no-same-owner -xf "${DISTDIR}/signal-ringrtc-desktop-${RINGRTC_PV}.tar.gz" \
 		-C node_modules/@signalapp/ringrtc/ || die "ringrtc prebuilt placement failed"
+
+	# Slot the from-source sqlcipher .node over the prune-restored prebuilt.
+	# node-gyp-build resolves prebuilds/<platform>-<arch>/*.node at runtime.
+	if use sqlcipher-source; then
+		cp "${T}"/sqlcipher.node \
+			node_modules/@signalapp/sqlcipher/prebuilds/linux-x64/@signalapp+sqlcipher.node \
+			|| die "sqlcipher native placement failed"
+	fi
+}
+
+# Build the sqlcipher N-API addon from source, fully offline, and stash the
+# stripped .node in ${T}. node-gyp, its deps, and node-addon-api resolve from
+# Signal's flat (hoisted) node_modules; cargo builds deps/extension from the
+# vendored crates (CARGO_HOME set by cargo_gen_config in src_unpack).
+sqlcipher_build_native() {
+	local src="${WORKDIR}/node-sqlcipher-${SQLCIPHER_PV}"
+	# binding.gyp does require('node-addon-api'); make it resolvable from the
+	# node-sqlcipher source tree (which has no node_modules of its own).
+	mkdir -p "${src}/node_modules" || die
+	ln -snf "${S}/node_modules/node-addon-api" "${src}/node_modules/node-addon-api" || die
+	local -x NODE_PATH="${S}/node_modules"
+	local -x npm_config_nodedir="${EPREFIX}/usr"
+	einfo "Building @signalapp/sqlcipher native addon from source"
+	( cd "${src}" && node "${S}/node_modules/node-gyp/bin/node-gyp.js" rebuild \
+		--nodedir="${EPREFIX}/usr" --offline ) || die "sqlcipher node-gyp build failed"
+	cp "${src}/build/Release/node_sqlcipher.node" "${T}/sqlcipher.node" || die
+	# Match upstream's `prebuildify --strip`; portage won't strip a QA_PREBUILT path.
+	${STRIP:-strip} "${T}/sqlcipher.node" || die
 }
 
 src_install() {
