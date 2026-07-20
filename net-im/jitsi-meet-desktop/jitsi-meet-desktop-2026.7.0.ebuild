@@ -832,6 +832,11 @@ PATCHES=(
 	# Suppress the 8x8 JaaS promotional close page (interfaceConfigOverwrite ->
 	# SHOW_PROMOTIONAL_CLOSE_PAGE) -- post-meeting upsell spam.
 	"${FILESDIR}"/${P}-disable-promo-close-page.patch
+	# Guest-bypass for OIDC-gated deployments (EF's au.meet.ethereum.org): append
+	# ?oidc=unauthorized to the room document request so the server skips its
+	# login page, which the iframe external API can otherwise never get past
+	# (meeting window hangs on a black spinner). Hosts via JITSI_OIDC_GUEST_HOSTS.
+	"${FILESDIR}"/${P}-oidc-guest.patch
 )
 
 pkg_setup() {

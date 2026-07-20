@@ -1,0 +1,87 @@
+Guest-bypass for OIDC-gated Jitsi deployments (e.g. the Ethereum Foundation's
+au.meet.ethereum.org), which serve an interactive login page for every room.
+
+The desktop client embeds the room via the iframe external API, which only
+reveals the conference once jitsi-meet fires `browserSupport`. The login page
+never fires it, so the meeting window hangs on a black spinner with its
+"Continue as guest" button unreachable behind the loading overlay. The external
+API also drops unknown options, so the ?oidc=unauthorized guest param cannot be
+threaded through the app's URL handling.
+
+Intercept the room document request in the main process and append
+?oidc=unauthorized (the param the login page's "Continue as guest" navigates to,
+verified to skip the gate on its own), so the server serves the app directly as
+a guest. Hosts are configured via JITSI_OIDC_GUEST_HOSTS (comma-separated),
+defaulting to au.meet.ethereum.org; set it empty to disable and get the normal
+login page (to sign in with an EF account, which the google-auth-external patch
+routes to the system browser). Upstream ships no workaround.
+--- a/main.ts
++++ b/main.ts
+@@ -10,7 +10,8 @@
+     BrowserWindow,
+     Menu,
+     app,
+-    ipcMain
++    ipcMain,
++    session
+ } from 'electron';
+ import contextMenu from 'electron-context-menu';
+ import debug from 'electron-debug';
+@@ -39,6 +40,20 @@
+ // app/features/conference/components/Conference.js to true as well
+ const ENABLE_REMOTE_CONTROL = false;
+ 
++// Some Jitsi deployments (e.g. the Ethereum Foundation's au.meet.ethereum.org)
++// gate every room behind an interactive OIDC login page. The conference iframe
++// (external API) only reveals itself once jitsi-meet fires `browserSupport`,
++// which that login page never does, so the meeting window hangs on a black
++// spinner and its "Continue as guest" button is never reachable. Appending
++// ?oidc=unauthorized to the room *document* request makes the server serve the
++// app directly as an unauthenticated guest, skipping the login page. Configure
++// the affected hosts via JITSI_OIDC_GUEST_HOSTS (comma-separated); set it empty
++// to disable and get the normal login page (e.g. to sign in with an EF account).
++const OIDC_GUEST_HOSTS = (process.env.JITSI_OIDC_GUEST_HOSTS ?? 'au.meet.ethereum.org')
++    .split(',')
++    .map(host => host.trim())
++    .filter(Boolean);
++
+ // Fix screen-sharing thumbnails being missing sometimes.
+ // https://github.com/electron/electron/issues/44504
+ const disabledFeatures = [
+@@ -575,6 +590,36 @@
+ 
+     meetingWindow.loadURL(meetingURL);
+ 
++    // Guest-bypass for OIDC-gated deployments (see OIDC_GUEST_HOSTS above): add
++    // ?oidc=unauthorized to the room document request so the server skips its
++    // login page and serves the app directly. Scoped to frame documents so
++    // assets and XHR are untouched, and guarded by the has('oidc') check so the
++    // rewritten request is not redirected a second time.
++    if (OIDC_GUEST_HOSTS.length) {
++        meetingWindow.webContents.session.webRequest.onBeforeRequest(
++            { urls: OIDC_GUEST_HOSTS.map(host => `*://${host}/*`) },
++            (details, callback) => {
++                if (details.resourceType === 'mainFrame' || details.resourceType === 'subFrame') {
++                    try {
++                        const requestedUrl = new URL.URL(details.url);
++
++                        if (OIDC_GUEST_HOSTS.includes(requestedUrl.hostname)
++                                && !requestedUrl.searchParams.has('oidc')) {
++                            requestedUrl.searchParams.set('oidc', 'unauthorized');
++                            callback({ redirectURL: requestedUrl.toString() });
++
++                            return;
++                        }
++                    } catch {
++                        // Malformed URL: fall through and allow it unmodified.
++                    }
++                }
++
++                callback({});
++            }
++        );
++    }
++
+     meetingWindow.webContents.once('did-finish-load', () => {
+         meetingWindow?.webContents.send('navigate-to-conference', conference);
+     });
