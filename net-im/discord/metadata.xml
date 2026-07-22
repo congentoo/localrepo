@@ -13,9 +13,4 @@
 		<email>sarnex@gentoo.org</email>
 		<name>Nick Sarnie</name>
 	</maintainer>
-	<use>
-		<flag name="system-electron">Use system Electron (dev-util/electron-bin)
-			instead of the bundled Electron binary. Discord is a pure JS
-			app with no native modules, so this works reliably.</flag>
-	</use>
 </pkgmetadata>
