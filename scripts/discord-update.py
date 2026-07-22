@@ -2,8 +2,13 @@
 """Check for Discord updates, generate ebuild, commit, prompt for emerge.
 
 Queries Discord's update API, compares with the overlay, and if a new
-version is available: generates the ebuild, runs manifest, commits,
-and prints the emerge command (or opens a terminal if not interactive).
+version is available: generates the ebuild, runs manifest, refreshes the
+md5-cache, gemato-signs the root Manifest, commits, and prints the emerge
+command (or opens a terminal if not interactive).
+
+The generator is a within-family straight copy and refuses to span a
+version-family change (e.g. 0.0.x -> 1.0.x, which reworked Discord's
+packaging) — port those by hand.
 
 Usage:
     discord-update.py           # check only
@@ -24,6 +29,9 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 OVERLAY_DIR = SCRIPT_DIR.parent
 EBUILD_DIR = OVERLAY_DIR / "net-im" / "discord"
 PN = "discord"
+
+# gemato signing key (same key git uses for signed commits). See CLAUDE.md.
+SIGNING_KEY = "0xE27325A392D70FFB"
 
 # Discord release channels:
 #   stable      - production release (default)
@@ -68,6 +76,16 @@ def generate_ebuild(new_ver: str, current_ver: str) -> Path | None:
         print(f"  Ebuild already exists: {target.name}")
         return target
 
+    # The straight copy is only safe within a version family. Discord's
+    # 0.0.x -> 1.0.x jump changed the whole packaging model (single tarball
+    # -> brotli .distro archives + node-module bootstrap), so copying across
+    # families yields a broken ebuild. Refuse; the port must be done by hand.
+    if new_ver.split(".")[:2] != current_ver.split(".")[:2]:
+        print(f"  ERROR: version family changed ({current_ver} -> {new_ver}); "
+              f"packaging may differ. Port the ebuild by hand — don't copy.",
+              file=sys.stderr)
+        return None
+
     template = EBUILD_DIR / f"{PN}-{current_ver}.ebuild"
     if not template.exists():
         print(f"  ERROR: template {template.name} not found", file=sys.stderr)
@@ -80,9 +98,11 @@ def generate_ebuild(new_ver: str, current_ver: str) -> Path | None:
 
 
 def run_manifest(ebuild: Path) -> bool:
-    # Use a private temp dir as DISTDIR fallback when the system
-    # distdir isn't writable by the current user.
-    with tempfile.TemporaryDirectory(prefix="discord-dist-") as tmpdir:
+    # Use a private temp dir as DISTDIR fallback when the system distdir
+    # isn't writable by the current user. Put it on disk-backed /var/tmp,
+    # not tmpfs /tmp — the 1.0.x .distro set is a few hundred MB and would
+    # otherwise be pulled straight into RAM.
+    with tempfile.TemporaryDirectory(prefix="discord-dist-", dir="/var/tmp") as tmpdir:
         env = os.environ.copy()
         env.setdefault("DISTDIR", tmpdir)
         result = subprocess.run(
@@ -99,24 +119,60 @@ def run_manifest(ebuild: Path) -> bool:
 
 
 def run_md5_cache() -> bool:
-    script = OVERLAY_DIR / ".ci" / "regen-md5-cache.sh"
-    if not script.exists():
-        return False
+    """Refresh md5-cache for the discord package only.
+
+    Scoped with an explicit target + --if-modified, the same discipline as
+    staging explicit paths — a bare regen rewrites the whole repo's cache
+    and dumps unrelated drift into the commit.
+    """
     result = subprocess.run(
-        [str(script), str(OVERLAY_DIR)],
+        ["pkgdev", "manifest", "--if-modified", f"net-im/{PN}"],
+        cwd=str(OVERLAY_DIR),
         capture_output=True, text=True,
     )
-    return result.returncode == 0
+    if result.returncode != 0:
+        print(f"  md5-cache refresh failed: {result.stderr.strip()[:200]}")
+        return False
+    print("  md5-cache refreshed")
+    return True
+
+
+def gemato_sign() -> bool:
+    """Re-sign the root Manifest (whole-tree Merkle signature).
+
+    localrepo only signs the top-level Manifest; it hash-chains category and
+    md5-cache Manifests down to the files. Run in the foreground (no capture)
+    so a gpg pinentry prompt can reach the user if the key is locked.
+    """
+    result = subprocess.run(
+        ["gemato", "update", "-q", "-t", "-p", "ebuild",
+         "-c", "100000000", "-s", "-k", SIGNING_KEY, "."],
+        cwd=str(OVERLAY_DIR),
+    )
+    if result.returncode != 0:
+        print("  gemato signing failed — is the gpg key available?")
+        return False
+    print("  Manifest re-signed")
+    return True
 
 
 def git_commit(version: str) -> bool:
-    # Stage only the discord ebuild dir and md5-cache — never use git add -A
-    subprocess.run(
-        ["git", "add",
-         str(EBUILD_DIR),
-         str(OVERLAY_DIR / "metadata" / "md5-cache" / f"net-im/{PN}-{version}")],
-        cwd=str(OVERLAY_DIR), capture_output=True,
-    )
+    # Stage explicit paths only — never a directory pathspec or git add -A.
+    # The signed root Manifest hash-chains through the category and md5-cache
+    # Manifests, so all of them belong in this one commit alongside the
+    # ebuild and its md5-cache entry.
+    paths = [
+        f"net-im/{PN}/{PN}-{version}.ebuild",
+        f"net-im/{PN}/Manifest",
+        f"metadata/md5-cache/net-im/{PN}-{version}",
+        "net-im/Manifest",
+        "metadata/Manifest",
+        "metadata/md5-cache/Manifest",
+        "metadata/md5-cache/net-im/Manifest",
+        "Manifest",
+    ]
+    subprocess.run(["git", "add", *paths],
+                   cwd=str(OVERLAY_DIR), capture_output=True)
     result = subprocess.run(
         ["git", "commit", "-m", f"feat(net-im/{PN}): version bump to {version}"],
         cwd=str(OVERLAY_DIR),
@@ -225,7 +281,14 @@ def main():
         print("  Aborting — fix manifest before committing.")
         sys.exit(1)
 
-    run_md5_cache()
+    if not run_md5_cache():
+        print("  Aborting — fix md5-cache before committing.")
+        sys.exit(1)
+
+    if not gemato_sign():
+        print("  Aborting — the Manifest must be signed before committing.")
+        sys.exit(1)
+
     git_commit(latest_ver)
 
     atom = f"net-im/{PN}-{latest_ver}"
