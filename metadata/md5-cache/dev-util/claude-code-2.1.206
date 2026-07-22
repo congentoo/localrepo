@@ -1,0 +1,16 @@
+BDEPEND=verify-sig? ( sec-keys/openpgp-keys-anthropic ) verify-sig? ( || ( app-alternatives/gpg app-crypt/gnupg[-alternatives(-)] ) >=app-portage/gemato-20 )
+DEFINED_PHASES=compile install postinst unpack
+DESCRIPTION=Claude Code - an agentic coding tool by Anthropic
+EAPI=8
+HOMEPAGE=https://claude.com/product/claude-code
+INHERIT=verify-sig
+IUSE=cpu_flags_x86_avx cpu_flags_x86_avx2 +verify-sig verify-sig
+KEYWORDS=amd64 arm64
+LICENSE=all-rights-reserved
+RDEPEND=sys-apps/ripgrep
+REQUIRED_USE=cpu_flags_x86_avx cpu_flags_x86_avx2
+RESTRICT=bindist mirror strip
+SLOT=0
+SRC_URI=https://storage.googleapis.com/claude-code-dist-86c565f3-f756-42ad-8dfa-d59b1c096819/claude-code-releases/2.1.206/linux-x64/claude -> claude-amd64-glibc-2.1.206 verify-sig? ( https://downloads.claude.ai/claude-code-releases/2.1.206/manifest.json -> claude-code-2.1.206-manifest.json https://downloads.claude.ai/claude-code-releases/2.1.206/manifest.json.sig -> claude-code-2.1.206-manifest.json.sig )
+_eclasses_=eapi9-pipestatus	d2c134036ac31c3085aebc9147f572bd	verify-sig	ece4c893b6bd62eacbc4d25958e857f8
+_md5_=27e802ecb5f658401ee846182c0caa77
