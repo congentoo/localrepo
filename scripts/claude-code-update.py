@@ -233,8 +233,15 @@ def git_commit(ver: str, channel: str) -> bool:
     paths = [
         f"{CATEGORY}/{PN}/{PN}-{ver}.ebuild",
         f"{CATEGORY}/{PN}/Manifest",
+        # Category + metadata hash-chain Manifests that gemato re-signing
+        # rewrites (the root Manifest chains through them). Omitting these left
+        # every vendor commit internally inconsistent — the signed root
+        # referenced category/metadata files that never got committed.
+        f"{CATEGORY}/Manifest",
         f"metadata/md5-cache/{CATEGORY}/{PN}-{ver}",
         f"metadata/md5-cache/{CATEGORY}/Manifest",
+        f"metadata/md5-cache/Manifest",
+        "metadata/Manifest",
         "Manifest",
     ]
     # Stage explicit paths only — never git add -A / a bare directory.
