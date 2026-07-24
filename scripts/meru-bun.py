@@ -55,6 +55,34 @@ def is_wanted(meta):
     return True
 
 
+def parse_entry(entry):
+    """bun.lock `packages` value -> (package_id, meta, integrity, kind).
+
+    Three shapes exist, and they put `meta` at different indices -- reading a
+    fixed index silently mis-parses the odd one out:
+
+        registry  [id, registry, meta, integrity]        meta at 2
+        git       [id, meta, resolved_dir, integrity]    meta at 1
+        workspace [id]                                   no meta
+
+    Anything else is a lockfile format change; raise rather than guess.
+    """
+    if len(entry) == 1:
+        return entry[0], {}, None, "workspace"
+
+    if len(entry) == 4:
+        if isinstance(entry[1], dict):
+            return entry[0], entry[1], entry[3], "git"
+
+        if isinstance(entry[2], dict):
+            return entry[0], entry[2], entry[3], "registry"
+
+    raise SystemExit(
+        f"unrecognized bun.lock entry shape for {entry[0]!r}: "
+        f"{[type(field).__name__ for field in entry]}"
+    )
+
+
 def split_id(package_id):
     """'@babel/core@7.29.0' -> ('@babel/core', '7.29.0')."""
     name, _, version = package_id.rpartition("@")
@@ -86,20 +114,17 @@ def tarball_url(name, version):
 def registry_packages(lock):
     """Yield (name, version) once per distinct registry package in the lockfile.
 
-    Workspace entries are 1-tuples (["@meru/app@workspace:packages/app"]) and are
-    skipped -- they live in the source tree, not the registry. The same
-    name@version can appear under several node_modules paths; dedupe here so
-    SRC_URI lists each tarball once.
+    Workspace entries live in the source tree, and git entries have no registry
+    tarball at all, so neither reaches SRC_URI. The same name@version can appear
+    under several node_modules paths; dedupe here so SRC_URI lists each tarball
+    once.
     """
     seen = set()
 
     for entry in lock["packages"].values():
-        if len(entry) < 4:
-            continue
+        package_id, meta, _integrity, kind = parse_entry(entry)
 
-        package_id, _registry, meta, _integrity = entry[0], entry[1], entry[2], entry[3]
-
-        if "@workspace:" in package_id or "@npm:" in package_id:
+        if kind != "registry":
             continue
 
         if not is_wanted(meta):
@@ -115,8 +140,32 @@ def registry_packages(lock):
         yield name, version
 
 
+def git_packages(lock):
+    """Yield the package ids of git/github dependencies.
+
+    These cannot become distfiles: the registry has no tarball for them, and the
+    lockfile's integrity hash covers bun's own pack of the checkout, so a GitHub
+    archive would not match it. They are therefore left out of node_modules
+    entirely. That is fine only while nothing the build actually runs imports
+    them -- as of 3.56.3 the sole entry is @electron/node-gyp, pulled in by
+    electron-builder's Windows packaging path, which we never invoke. If a bump
+    adds one that matters, the build fails loudly on a missing module.
+    """
+    for entry in lock["packages"].values():
+        package_id, _meta, _integrity, kind = parse_entry(entry)
+
+        if kind == "git":
+            yield package_id
+
+
 def build_srcuri(lock):
-    """Render the tab-indented BUN_TARBALLS body, sorted for a stable diff."""
+    """Render the tab-indented BUN_TARBALLS body, sorted for a stable diff.
+
+    The `-> name` rename is emitted only when the distfile name differs from the
+    URL's own basename, which in practice means scoped packages (@babel/core ->
+    babel-core-<ver>.tgz). Renaming an unscoped tarball to the name it already
+    has is what pkgcheck flags as RedundantUriRename.
+    """
     packages = sorted(registry_packages(lock))
 
     names = {}
@@ -130,11 +179,18 @@ def build_srcuri(lock):
         names[dist] = f"{name}@{version}"
 
     lines = []
+    renamed = 0
     for name, version in packages:
-        lines.append(f"\t{tarball_url(name, version)}")
-        lines.append(f"\t\t-> {distname(name, version)}")
+        url = tarball_url(name, version)
+        dist = distname(name, version)
 
-    return "\n".join(lines), len(packages)
+        lines.append(f"\t{url}")
+
+        if dist != url.rsplit("/", 1)[1]:
+            lines.append(f"\t\t-> {dist}")
+            renamed += 1
+
+    return "\n".join(lines), len(packages), renamed
 
 
 def main():
@@ -156,14 +212,27 @@ def main():
             file=sys.stderr,
         )
 
-    body, count = build_srcuri(lock)
+    body, count, renamed = build_srcuri(lock)
 
     Path(args.srcuri_out).write_text(body + "\n")
 
-    print(f"wrote {count} tarball entries to {args.srcuri_out}")
+    print(
+        f"wrote {count} tarball entries to {args.srcuri_out} "
+        f"({renamed} scoped, needing a -> rename)"
+    )
 
     patched = lock.get("patchedDependencies") or {}
     print(f"patchedDependencies ({len(patched)}): {', '.join(sorted(patched))}")
+
+    git = sorted(git_packages(lock))
+    if git:
+        print(
+            f"skipped {len(git)} git dependencies (no registry tarball): "
+            f"{', '.join(git)}\n"
+            "  -> confirm nothing the build runs imports these; "
+            "see git_packages() for why they are dropped",
+            file=sys.stderr,
+        )
 
 
 if __name__ == "__main__":

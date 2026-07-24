@@ -1,0 +1,1532 @@
+Remove the licensing/trial phone-home, the auto-updater, and the Pro gating.
+
+Upstream pings api.meruapp.io with a machine id on every launch (trial and
+license validation, plus a 3h interval) and runs electron-updater against
+GitHub. Neither belongs in a distro build: portage owns updates, and the
+machine-id ping is unwanted telemetry.
+
+packages/app/{license-key,trial,api-client}.ts are deleted outright, along
+with the License settings page that drove them. Every Pro gate was a
+client-side check of licenseKey.isValid, so removing the network call
+necessarily un-gates them -- the checks are dropped rather than left
+evaluating a constant, and the renderer's useIsLicenseKeyValid() hook
+returns true so the "Meru Pro Required" banners and badges stay hidden.
+
+Meru is AGPL-3.0, which grants the right to modify and run your own build;
+support upstream by buying a key if you use this daily.
+
+Result in the built app.js: no "meruapp" string, no v2.license calls, and
+the meru-api-client, node-machine-id and is-online packages drop out of the
+bundle entirely (~395 KB smaller).
+
+Deliberately NOT touched: about.getInfo() still derives a device id to show
+on the About page. It is local-only -- nothing transmits it.
+
+diff -urN meru-3.56.3/packages/app/accounts.ts meru-build/packages/app/accounts.ts
+--- a/packages/app/accounts.ts	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/app/accounts.ts	2026-07-24 23:10:33.531242870 +0400
+@@ -4,7 +4,6 @@
+ import { Account } from "./account";
+ import { config } from "./config";
+ import { ipc } from "./ipc";
+-import { licenseKey } from "./license-key";
+ import { main } from "./main";
+ import { appState } from "./state";
+ 
+@@ -12,16 +11,6 @@
+   instances: Map<string, Account> = new Map();
+ 
+   init() {
+-    let accountConfigs = config.get("accounts");
+-
+-    if (!licenseKey.isValid && accountConfigs.length > 1 && accountConfigs[0]?.selected === false) {
+-      for (const [index, accountConfig] of accountConfigs.entries()) {
+-        accountConfig.selected = index === 0;
+-      }
+-
+-      config.set("accounts", accountConfigs);
+-    }
+-
+     for (const accountConfig of this.getAccountConfigs()) {
+       const account = new Account(accountConfig);
+ 
+@@ -91,13 +80,7 @@
+   }
+ 
+   getAccountConfigs() {
+-    const accountConfigs = config.get("accounts");
+-
+-    if (!licenseKey.isValid) {
+-      return accountConfigs.slice(0, 1);
+-    }
+-
+-    return accountConfigs;
++    return config.get("accounts");
+   }
+ 
+   getAccount(accountId: string) {
+diff -urN meru-3.56.3/packages/app/account.ts meru-build/packages/app/account.ts
+--- a/packages/app/account.ts	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/app/account.ts	2026-07-24 23:11:26.837158310 +0400
+@@ -16,7 +16,6 @@
+ import { Gmail } from "./gmail";
+ import { GoogleApp } from "./google-app";
+ import { createBrowserWindow, getPreloadPath, loadRenderer } from "./lib/window";
+-import { licenseKey } from "./license-key";
+ 
+ export class Account {
+   session: Session;
+@@ -48,7 +47,7 @@
+   }
+ 
+   setSpellCheckerLanguages() {
+-    if (platform.isMacOS || !licenseKey.isValid) {
++    if (platform.isMacOS) {
+       return;
+     }
+ 
+diff -urN meru-3.56.3/packages/app/api-client.ts meru-build/packages/app/api-client.ts
+--- a/packages/app/api-client.ts	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/app/api-client.ts	1970-01-01 04:00:00.000000000 +0400
+@@ -1,5 +0,0 @@
+-import { createMeruApiSafeClient } from "meru-api-client";
+-
+-export const apiClient = createMeruApiSafeClient(process.env.MERU_API_URL);
+-
+-export const apiFallbackClient = createMeruApiSafeClient("https://api.meruapp.io/rpc");
+diff -urN meru-3.56.3/packages/app/blocker/index.ts meru-build/packages/app/blocker/index.ts
+--- a/packages/app/blocker/index.ts	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/app/blocker/index.ts	2026-07-24 23:13:04.612447058 +0400
+@@ -1,12 +1,11 @@
+ import { config } from "@/config";
+-import { licenseKey } from "../license-key";
+ import { createBlockMatcher } from "./hosts";
+ 
+ export class Blocker {
+   private blockMatcher: ((url: string) => boolean) | undefined;
+ 
+   init() {
+-    if (!licenseKey.isValid || !config.get("blocker.enabled")) {
++    if (!config.get("blocker.enabled")) {
+       return;
+     }
+ 
+diff -urN meru-3.56.3/packages/app/config.ts meru-build/packages/app/config.ts
+--- a/packages/app/config.ts	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/app/config.ts	2026-07-24 23:16:38.039582331 +0400
+@@ -88,7 +88,6 @@
+       maximized: false,
+     },
+     "window.restrictMinimumSize": true,
+-    "trial.expired": false,
+     "googleApps.openInApp": true,
+     "googleApps.openInAppExcludedApps": [],
+     "googleApps.openAppsInNewWindow": false,
+diff -urN meru-3.56.3/packages/app/context-menu.ts meru-build/packages/app/context-menu.ts
+--- a/packages/app/context-menu.ts	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/app/context-menu.ts	2026-07-24 23:12:55.259245536 +0400
+@@ -6,7 +6,6 @@
+ } from "electron";
+ import electronContextMenu from "electron-context-menu";
+ import { accounts } from "./accounts";
+-import { licenseKey } from "./license-key";
+ import { createMeruMessageUrl } from "./protocol";
+ 
+ export function setupWindowContextMenu(window: BrowserWindow | WebContentsView) {
+@@ -21,10 +20,7 @@
+ 
+       const selectedAccount = accounts.getSelectedAccount();
+ 
+-      if (
+-        licenseKey.isValid &&
+-        parameters.pageURL === selectedAccount.instance.gmail.view.webContents.getURL()
+-      ) {
++      if (parameters.pageURL === selectedAccount.instance.gmail.view.webContents.getURL()) {
+         const userEmail = selectedAccount.instance.gmail.userEmail;
+         const messageId = selectedAccount.instance.gmail.store.getState().messageId;
+ 
+diff -urN meru-3.56.3/packages/app/gmail/index.ts meru-build/packages/app/gmail/index.ts
+--- a/packages/app/gmail/index.ts	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/app/gmail/index.ts	2026-07-24 23:13:51.488469563 +0400
+@@ -39,7 +39,6 @@
+ } from "@/lib/web-contents";
+ import { getPreloadPath } from "@/lib/window";
+ import { xmlParser } from "@/lib/xml";
+-import { licenseKey } from "@/license-key";
+ import { main } from "@/main";
+ import {
+   createNewEmailNotification,
+@@ -300,42 +299,40 @@
+       additionalArguments.push(GMAIL_PRELOAD_ARGUMENTS.hideInboxFooter);
+     }
+ 
+-    if (licenseKey.isValid) {
+-      if (config.get("gmail.reverseConversation")) {
+-        additionalArguments.push(GMAIL_PRELOAD_ARGUMENTS.reverseConversation);
+-      }
++    if (config.get("gmail.reverseConversation")) {
++      additionalArguments.push(GMAIL_PRELOAD_ARGUMENTS.reverseConversation);
++    }
+ 
+-      if (config.get("gmail.openComposeInNewWindow")) {
+-        additionalArguments.push(GMAIL_PRELOAD_ARGUMENTS.openComposeInNewWindow);
+-      }
++    if (config.get("gmail.openComposeInNewWindow")) {
++      additionalArguments.push(GMAIL_PRELOAD_ARGUMENTS.openComposeInNewWindow);
++    }
+ 
+-      if (config.get("gmail.showSenderIcons")) {
+-        additionalArguments.push(GMAIL_PRELOAD_ARGUMENTS.showSenderIcons);
+-      }
++    if (config.get("gmail.showSenderIcons")) {
++      additionalArguments.push(GMAIL_PRELOAD_ARGUMENTS.showSenderIcons);
++    }
+ 
+-      if (config.get("gmail.hideOutOfOfficeBanner")) {
+-        additionalArguments.push(GMAIL_PRELOAD_ARGUMENTS.hideOutOfOfficeBanner);
+-      }
++    if (config.get("gmail.hideOutOfOfficeBanner")) {
++      additionalArguments.push(GMAIL_PRELOAD_ARGUMENTS.hideOutOfOfficeBanner);
++    }
+ 
+-      if (config.get("gmail.hideUpgradeButton")) {
+-        additionalArguments.push(GMAIL_PRELOAD_ARGUMENTS.hideUpgradeButton);
+-      }
++    if (config.get("gmail.hideUpgradeButton")) {
++      additionalArguments.push(GMAIL_PRELOAD_ARGUMENTS.hideUpgradeButton);
++    }
+ 
+-      if (config.get("gmail.moveAttachmentsToTop")) {
+-        additionalArguments.push(GMAIL_PRELOAD_ARGUMENTS.moveAttachmentsToTop);
+-      }
++    if (config.get("gmail.moveAttachmentsToTop")) {
++      additionalArguments.push(GMAIL_PRELOAD_ARGUMENTS.moveAttachmentsToTop);
++    }
+ 
+-      if (config.get("gmail.closeComposeWindowAfterSend")) {
+-        additionalArguments.push(GMAIL_PRELOAD_ARGUMENTS.closeComposeWindowAfterSend);
+-      }
++    if (config.get("gmail.closeComposeWindowAfterSend")) {
++      additionalArguments.push(GMAIL_PRELOAD_ARGUMENTS.closeComposeWindowAfterSend);
++    }
+ 
+-      if (config.get("gmail.replyForwardInPopOut")) {
+-        additionalArguments.push(GMAIL_PRELOAD_ARGUMENTS.replyForwardInPopOut);
+-      }
++    if (config.get("gmail.replyForwardInPopOut")) {
++      additionalArguments.push(GMAIL_PRELOAD_ARGUMENTS.replyForwardInPopOut);
++    }
+ 
+-      if (config.get("gmail.fullDarkTheme")) {
+-        additionalArguments.push(GMAIL_PRELOAD_ARGUMENTS.fullDarkTheme);
+-      }
++    if (config.get("gmail.fullDarkTheme")) {
++      additionalArguments.push(GMAIL_PRELOAD_ARGUMENTS.fullDarkTheme);
+     }
+ 
+     this.accountId = accountId;
+@@ -396,7 +393,7 @@
+       if (this.view.webContents.getURL().startsWith(GMAIL_URL)) {
+         this.view.webContents.insertCSS(gmailCSS);
+ 
+-        if (licenseKey.isValid && GMAIL_USER_STYLES) {
++        if (GMAIL_USER_STYLES) {
+           this.view.webContents.insertCSS(GMAIL_USER_STYLES);
+         }
+ 
+@@ -432,10 +429,6 @@
+       this.labelColorsCssKey = null;
+     }
+ 
+-    if (!licenseKey.isValid) {
+-      return;
+-    }
+-
+     const css = generateGmailLabelColorsCss(config.get("gmail.labelColors"));
+ 
+     if (css) {
+@@ -637,7 +630,7 @@
+         }
+       }
+ 
+-      if (licenseKey.isValid && config.get("unifiedInbox.enabled") && this.unifiedInboxEnabled) {
++      if (config.get("unifiedInbox.enabled") && this.unifiedInboxEnabled) {
+         this.store.setState({ unreadInbox });
+       }
+ 
+@@ -682,7 +675,7 @@
+           body = newMail.subject;
+         }
+ 
+-        if (licenseKey.isValid && config.get("verificationCodes.autoCopy")) {
++        if (config.get("verificationCodes.autoCopy")) {
+           const verificationCode = extractVerificationCode(
+             [subtitle, body].filter((text) => typeof text === "string"),
+           );
+@@ -863,7 +856,7 @@
+       );
+     }
+ 
+-    if (licenseKey.isValid && config.get("unifiedInbox.enabled") && this.unifiedInboxEnabled) {
++    if (config.get("unifiedInbox.enabled") && this.unifiedInboxEnabled) {
+       this.store.subscribe(
+         (state) => state.unreadInbox,
+         () => {
+diff -urN meru-3.56.3/packages/app/google-app.ts meru-build/packages/app/google-app.ts
+--- a/packages/app/google-app.ts	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/app/google-app.ts	2026-07-24 23:12:29.706272313 +0400
+@@ -30,7 +30,6 @@
+   getPreloadPath,
+   loadRenderer,
+ } from "./lib/window";
+-import { licenseKey } from "./license-key";
+ import { main } from "./main";
+ import { openExternalUrl } from "./url";
+ 
+@@ -195,7 +194,6 @@
+     const matchedSupportedGoogleApp = getGoogleAppFromUrl(url);
+ 
+     const isGoogleAppEnabledToOpenInApp =
+-      licenseKey.isValid &&
+       matchedSupportedGoogleApp &&
+       config.get("googleApps.openInApp") &&
+       !config.get("googleApps.openInAppExcludedApps").includes(matchedSupportedGoogleApp);
+diff -urN meru-3.56.3/packages/app/index.ts meru-build/packages/app/index.ts
+--- a/packages/app/index.ts	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/app/index.ts	2026-07-24 23:14:30.640400588 +0400
+@@ -7,7 +7,6 @@
+ import { downloads } from "@/downloads";
+ import { ipc } from "@/ipc";
+ import { initLinuxWindowControls } from "@/lib/linux";
+-import { licenseKey } from "@/license-key";
+ import { main } from "@/main";
+ import { appMenu } from "@/menu";
+ import { appState } from "@/state";
+@@ -27,7 +26,6 @@
+   setMeruProtocolClient,
+ } from "./protocol";
+ import { spellchecker } from "./spellchecker";
+-import { trial } from "./trial";
+ 
+ async function resetApp() {
+   const accounts = config.get("accounts");
+@@ -81,18 +79,6 @@
+ 
+   await app.whenReady();
+ 
+-  if (!(await licenseKey.validate())) {
+-    app.quit();
+-
+-    return;
+-  }
+-
+-  if (!(await trial.validate())) {
+-    app.quit();
+-
+-    return;
+-  }
+-
+   blocker.init();
+ 
+   spellchecker.init();
+diff -urN meru-3.56.3/packages/app/ipc.ts meru-build/packages/app/ipc.ts
+--- a/packages/app/ipc.ts	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/app/ipc.ts	2026-07-24 23:14:13.071482287 +0400
+@@ -20,7 +20,6 @@
+ import { accounts } from "@/accounts";
+ import { config } from "@/config";
+ import { GoogleApp } from "@/google-app";
+-import { licenseKey } from "@/license-key";
+ import { main } from "@/main";
+ import { appMenu } from "@/menu";
+ import { appState } from "@/state";
+@@ -112,10 +111,6 @@
+       appMenu.togglePopup();
+     });
+ 
+-    this.main.handle("licenseKey.activate", (_event, input) =>
+-      licenseKey.activate({ licenseKey: input }),
+-    );
+-
+     this.main.handle("desktopSources.getSources", async () => {
+       const desktopSources = await desktopCapturer.getSources({
+         types: ["screen", "window"],
+@@ -361,12 +356,6 @@
+       }
+     });
+ 
+-    ipc.main.handle("license.getDeviceInfo", () => licenseKey.getDeviceInfo());
+-
+-    ipc.main.handle("license.updateDeviceInfo", (_event, input) =>
+-      licenseKey.updateDeviceInfo(input),
+-    );
+-
+     ipc.main.on("gmail.navigateTo", (_event, hashLocation) => {
+       ipc.renderer.send(
+         accounts.getSelectedAccount().instance.gmail.view.webContents,
+diff -urN meru-3.56.3/packages/app/license-key.ts meru-build/packages/app/license-key.ts
+--- a/packages/app/license-key.ts	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/app/license-key.ts	1970-01-01 04:00:00.000000000 +0400
+@@ -1,245 +0,0 @@
+-import { app, dialog, type MessageBoxOptions } from "electron";
+-import isOnline from "is-online";
+-import { machineId } from "node-machine-id";
+-import { serializeError } from "serialize-error";
+-import { config } from "@/config";
+-import { apiClient, apiFallbackClient } from "./api-client";
+-import { log } from "./lib/log";
+-import { openExternalUrl } from "./url";
+-
+-class LicenseKey {
+-  isValid = false;
+-
+-  showActivationError(options: Omit<MessageBoxOptions, "type" | "message">) {
+-    return dialog.showMessageBox({
+-      type: "warning",
+-      message: "Failed to activate license key",
+-      ...options,
+-    });
+-  }
+-
+-  async activate(
+-    input: { licenseKey: string },
+-    { useFallback }: { useFallback?: boolean } = {},
+-  ): Promise<{ success: boolean }> {
+-    const licenseKey = input.licenseKey.trim();
+-
+-    const { error, isDefined } = await (
+-      useFallback ? apiFallbackClient : apiClient
+-    ).v2.license.activate({
+-      licenseKey,
+-      deviceId: await machineId(),
+-    });
+-
+-    if (error) {
+-      if (isDefined) {
+-        const errorMessages: Omit<
+-          Record<typeof error.code, string>,
+-          "MAX_DEVICE_ACTIVATIONS_REACHED"
+-        > = {
+-          LICENSE_KEY_INVALID: "This license key is invalid",
+-          LICENSE_DISABLED: "This license key has been disabled",
+-          LICENSE_EXPIRED: "This license key has expired",
+-        };
+-
+-        if (error.code === "MAX_DEVICE_ACTIVATIONS_REACHED") {
+-          const { response } = await this.showActivationError({
+-            detail:
+-              "This license key has reached its maximum number of device activations. Go to the Meru Portal to remove a device linked to this license key or contact support for further help.",
+-            buttons: ["Open Meru Portal", "Cancel"],
+-            defaultId: 0,
+-            cancelId: 1,
+-          });
+-
+-          if (response === 0) {
+-            openExternalUrl("https://portal.meru.so");
+-          }
+-        } else {
+-          await this.showActivationError({
+-            detail: `${errorMessages[error.code]}. Please use another license key or contact support for further help.`,
+-          });
+-        }
+-      } else {
+-        if (!useFallback) {
+-          log.error("Failed to activate license key, retrying with fallback API client", {
+-            error: serializeError(error),
+-          });
+-
+-          return this.activate(input, { useFallback: true });
+-        }
+-
+-        log.error("Failed to activate license key", { error: serializeError(error) });
+-
+-        await this.showActivationError({
+-          detail: (await isOnline())
+-            ? `Please try again or contact support for further help with the error: ${error.message} (${error.cause}) - Hint: Could a VPN or firewall block the connection?`
+-            : "It seems you are currently offline. Please connect to the internet and try again or contact support for further help.",
+-        });
+-      }
+-
+-      return { success: false };
+-    }
+-
+-    config.set("licenseKey", licenseKey);
+-
+-    const { response } = await dialog.showMessageBox({
+-      type: "info",
+-      message: "License key activated",
+-      detail: "A restart is required to apply the changes.",
+-      buttons: ["Restart", "Later"],
+-      defaultId: 0,
+-      cancelId: 1,
+-    });
+-
+-    if (response === 0) {
+-      app.relaunch();
+-      app.quit();
+-    }
+-
+-    return { success: true };
+-  }
+-
+-  showValidationError(options: Omit<MessageBoxOptions, "type" | "message">) {
+-    return dialog.showMessageBox({
+-      type: "warning",
+-      message: "Failed to validate license key",
+-      ...options,
+-    });
+-  }
+-
+-  async validate({ useFallback }: { useFallback?: boolean } = {}): Promise<boolean> {
+-    const licenseKey = config.get("licenseKey");
+-
+-    if (!licenseKey) {
+-      return true;
+-    }
+-
+-    const { error, isDefined } = await (
+-      useFallback ? apiFallbackClient : apiClient
+-    ).v2.license.validate({
+-      licenseKey,
+-      deviceId: await machineId(),
+-    });
+-
+-    if (error) {
+-      if (isDefined) {
+-        const errorMessages: Record<typeof error.code, string> = {
+-          LICENSE_KEY_INVALID: "The license key is invalid",
+-          LICENSE_DISABLED: "The license key has been disabled",
+-          LICENSE_EXPIRED: "The license key has expired",
+-          DEVICE_NOT_ACTIVATED: "The license key is not activated for this device",
+-        };
+-
+-        const { response } = await this.showValidationError({
+-          detail: `${errorMessages[error.code]} and will be removed on this device. Contact support if you need further help.`,
+-          buttons: ["Continue", "Quit"],
+-          defaultId: 0,
+-          cancelId: 1,
+-        });
+-
+-        if (response === 0) {
+-          config.set("licenseKey", null);
+-
+-          app.relaunch();
+-        }
+-      } else {
+-        if (!useFallback) {
+-          log.error("Failed to validate license key, retrying with fallback API client", {
+-            error: serializeError(error),
+-          });
+-
+-          return this.validate({ useFallback: true });
+-        }
+-
+-        log.error("Failed to validate license key", { error: serializeError(error) });
+-
+-        const { response } = await this.showValidationError({
+-          detail: (await isOnline())
+-            ? `Please restart the app to try again or contact support for further help with the error: ${error.message} (${error.cause}) - Hint: Could a VPN or firewall block the connection?`
+-            : "It seems you are currently offline. Please connect to the internet and restart the app to try again or contact support for further help.",
+-          buttons: ["Restart", "Quit"],
+-          defaultId: 0,
+-          cancelId: 1,
+-        });
+-
+-        if (response === 0) {
+-          app.relaunch();
+-        }
+-      }
+-
+-      return false;
+-    }
+-
+-    this.isValid = true;
+-
+-    return true;
+-  }
+-
+-  async getDeviceInfo({ useFallback }: { useFallback?: boolean } = {}): Promise<{
+-    label: string;
+-  }> {
+-    const licenseKey = config.get("licenseKey");
+-
+-    if (!licenseKey) {
+-      throw new Error("No license key available");
+-    }
+-
+-    const { error, data } = await (
+-      useFallback ? apiFallbackClient : apiClient
+-    ).v2.license.getDeviceInfo({
+-      licenseKey: licenseKey,
+-      deviceId: await machineId(),
+-    });
+-
+-    if (error) {
+-      if (!useFallback) {
+-        log.error("Failed to get device info, retrying with fallback API client", {
+-          error: serializeError(error),
+-        });
+-
+-        return this.getDeviceInfo({ useFallback: true });
+-      }
+-
+-      log.error("Failed to get device info", { error: serializeError(error) });
+-
+-      throw new Error(`Failed to get device info: ${error.message}`);
+-    }
+-
+-    return data;
+-  }
+-
+-  async updateDeviceInfo(
+-    input: { label: string },
+-    { useFallback }: { useFallback?: boolean } = {},
+-  ): Promise<void> {
+-    const licenseKey = config.get("licenseKey");
+-
+-    if (!licenseKey) {
+-      throw new Error("No license key available");
+-    }
+-
+-    const { error } = await (
+-      useFallback ? apiFallbackClient : apiClient
+-    ).v2.license.updateDeviceInfo({
+-      licenseKey: licenseKey,
+-      deviceId: await machineId(),
+-      label: input.label,
+-    });
+-
+-    if (error) {
+-      if (!useFallback) {
+-        log.error("Failed to update device info, retrying with fallback API client", {
+-          error: serializeError(error),
+-        });
+-
+-        return this.updateDeviceInfo(input, { useFallback: true });
+-      }
+-
+-      log.error("Failed to update device info", { error: serializeError(error) });
+-
+-      throw new Error(`Failed to update device info: ${error.message}`);
+-    }
+-  }
+-}
+-
+-export const licenseKey = new LicenseKey();
+diff -urN meru-3.56.3/packages/app/main.ts meru-build/packages/app/main.ts
+--- a/packages/app/main.ts	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/app/main.ts	2026-07-24 23:11:37.957001601 +0400
+@@ -12,7 +12,6 @@
+ import { appState } from "@/state";
+ import { openExternalUrl } from "@/url";
+ import { ipc } from "./ipc";
+-import { trial } from "./trial";
+ 
+ class Main {
+   private _window: BrowserWindow | undefined;
+@@ -50,10 +49,6 @@
+ 
+     searchParams.set("accountsUnreadBadge", JSON.stringify(config.get("accounts.unreadBadge")));
+ 
+-    if (trial.daysLeft) {
+-      searchParams.set("trialDaysLeft", JSON.stringify(trial.daysLeft));
+-    }
+-
+     loadRenderer(this.window, {
+       renderer: "main",
+       port: 3000,
+diff -urN meru-3.56.3/packages/app/menu.ts meru-build/packages/app/menu.ts
+--- a/packages/app/menu.ts	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/app/menu.ts	2026-07-24 23:11:52.660127727 +0400
+@@ -19,7 +19,6 @@
+ import { main } from "@/main";
+ import { appUpdater } from "@/updater";
+ import { openExternalUrl } from "@/url";
+-import { licenseKey } from "./license-key";
+ import { createMeruMessageUrl } from "./protocol";
+ import { appState } from "./state";
+ 
+@@ -294,7 +293,6 @@
+       },
+       {
+         label: "Message",
+-        visible: licenseKey.isValid,
+         submenu: [
+           {
+             label: "Copy Message Link",
+@@ -325,8 +323,7 @@
+         submenu: [
+           {
+             label: "Unified Inbox",
+-            enabled:
+-              licenseKey.isValid && config.get("unifiedInbox.enabled") && allAccounts.length > 1,
++            enabled: config.get("unifiedInbox.enabled") && allAccounts.length > 1,
+             accelerator: "CommandOrControl+Shift+I",
+             click: () => {
+               main.navigate("/unified-inbox");
+diff -urN meru-3.56.3/packages/app/notifications.ts meru-build/packages/app/notifications.ts
+--- a/packages/app/notifications.ts	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/app/notifications.ts	2026-07-24 23:12:45.396051201 +0400
+@@ -2,7 +2,6 @@
+ import { config } from "./config";
+ import { ipc } from "./ipc";
+ import { checkWithinNotificationTimes } from "./lib/notifications";
+-import { licenseKey } from "./license-key";
+ import { main } from "./main";
+ 
+ function attachNotificationListeners(
+@@ -21,10 +20,6 @@
+ }
+ 
+ export function isWithinNotificationTimes() {
+-  if (!licenseKey.isValid) {
+-    return true;
+-  }
+-
+   return checkWithinNotificationTimes(config.get("notifications.times"), new Date());
+ }
+ 
+@@ -44,7 +39,7 @@
+   const playSound = config.get("notifications.playSound");
+ 
+   const notification = new Notification({
+-    silent: licenseKey.isValid && sound === "system" ? !playSound : true,
++    silent: sound === "system" ? !playSound : true,
+     ...options,
+   });
+ 
+@@ -53,7 +48,7 @@
+   if (sound !== "system" && playSound) {
+     notification.once("show", () => {
+       ipc.renderer.send(main.window.webContents, "notifications.playSound", {
+-        sound: licenseKey.isValid ? sound : "linen",
++        sound,
+         volume: config.get("notifications.volume"),
+       });
+     });
+diff -urN meru-3.56.3/packages/app/protocol.ts meru-build/packages/app/protocol.ts
+--- a/packages/app/protocol.ts	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/app/protocol.ts	2026-07-24 23:12:12.723178317 +0400
+@@ -3,7 +3,6 @@
+ import { app, dialog } from "electron";
+ import { accounts } from "./accounts";
+ import { ipc } from "./ipc";
+-import { licenseKey } from "./license-key";
+ import { main } from "./main";
+ 
+ export const MAILTO_PROTOCOL = "mailto";
+@@ -21,15 +20,6 @@
+ }
+ 
+ export async function handleMailtoUrl(url: string) {
+-  if (!licenseKey.isValid) {
+-    dialog.showMessageBox(main.window, {
+-      type: "warning",
+-      message: "Meru Pro is required to use Meru as default mail client",
+-    });
+-
+-    return;
+-  }
+-
+   if (!isMailtoUrl(url)) {
+     return;
+   }
+@@ -98,15 +88,6 @@
+ }
+ 
+ export function handleMeruUrl(url: string) {
+-  if (!licenseKey.isValid) {
+-    dialog.showMessageBox(main.window, {
+-      type: "warning",
+-      message: "Meru Pro is required to open Meru links",
+-    });
+-
+-    return;
+-  }
+-
+   if (!isMeruUrl(url)) {
+     return;
+   }
+diff -urN meru-3.56.3/packages/app/trial.ts meru-build/packages/app/trial.ts
+--- a/packages/app/trial.ts	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/app/trial.ts	1970-01-01 04:00:00.000000000 +0400
+@@ -1,112 +0,0 @@
+-import { app, dialog } from "electron";
+-import isOnline from "is-online";
+-import { machineId } from "node-machine-id";
+-import { serializeError } from "serialize-error";
+-import { apiClient, apiFallbackClient } from "./api-client";
+-import { config } from "./config";
+-import { ipc } from "./ipc";
+-import { log } from "./lib/log";
+-import { licenseKey } from "./license-key";
+-import { main } from "./main";
+-import { openExternalUrl } from "./url";
+-
+-class Trial {
+-  private validationInterval: NodeJS.Timeout | undefined;
+-
+-  daysLeft = 0;
+-
+-  async validate({ useFallback }: { useFallback?: boolean } = {}): Promise<boolean> {
+-    if (licenseKey.isValid || config.get("trial.expired")) {
+-      return true;
+-    }
+-
+-    const { error, data } = await (useFallback ? apiFallbackClient : apiClient).v2.license.trial({
+-      deviceId: await machineId(),
+-    });
+-
+-    if (error) {
+-      if (!useFallback) {
+-        log.error("Failed to validate trial, retrying with fallback API client", {
+-          error: serializeError(error),
+-        });
+-
+-        return this.validate({ useFallback: true });
+-      }
+-
+-      log.error("Failed to validate trial", { error: serializeError(error) });
+-
+-      const { response } = await dialog.showMessageBox({
+-        type: "error",
+-        message: "Failed to validate Meru Pro trial",
+-        detail: (await isOnline())
+-          ? `Please restart the app to try again or contact support for further help with the error: ${error.message} (${error.cause}) - Hint: Could a VPN or firewall block the connection?`
+-          : "It seems you are currently offline. Please connect to the internet and restart the app to try again.",
+-        buttons: ["Restart", "Quit"],
+-        defaultId: 0,
+-        cancelId: 1,
+-      });
+-
+-      if (response === 0) {
+-        app.relaunch();
+-      }
+-
+-      return false;
+-    }
+-
+-    if (data.expired) {
+-      if (this.validationInterval) {
+-        clearInterval(this.validationInterval);
+-
+-        this.validationInterval = undefined;
+-      }
+-
+-      config.set("trial.expired", true);
+-
+-      const { response } = await dialog.showMessageBox({
+-        type: "info",
+-        message: "Your Meru Pro trial has ended",
+-        detail: "Upgrade to Pro to keep using all features or continue with the free version.",
+-        buttons: ["Upgrade to Pro", "Continue with Free", "Quit"],
+-        defaultId: 0,
+-        cancelId: 2,
+-      });
+-
+-      if (response === 0) {
+-        openExternalUrl("https://meru.so/#pricing", { skipTrustedHostCheck: true });
+-      }
+-
+-      if (response === 2) {
+-        return false;
+-      }
+-
+-      return true;
+-    }
+-
+-    if (this.validationInterval) {
+-      this.setDaysLeft(data.daysLeft);
+-
+-      return true;
+-    }
+-
+-    licenseKey.isValid = true;
+-
+-    this.daysLeft = data.daysLeft;
+-
+-    this.validationInterval = setInterval(
+-      () => {
+-        this.validate();
+-      },
+-      1000 * 60 * 60 * 3,
+-    );
+-
+-    return true;
+-  }
+-
+-  setDaysLeft(daysLeft: number) {
+-    this.daysLeft = daysLeft;
+-
+-    ipc.renderer.send(main.window.webContents, "trial.daysLeftChanged", daysLeft);
+-  }
+-}
+-
+-export const trial = new Trial();
+diff -urN meru-3.56.3/packages/app/updater.ts meru-build/packages/app/updater.ts
+--- a/packages/app/updater.ts	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/app/updater.ts	2026-07-24 22:59:18.374091005 +0400
+@@ -1,7 +1,4 @@
+-import { is } from "@electron-toolkit/utils";
+ import { autoUpdater } from "electron-updater";
+-import { config } from "@/config";
+-import { ipc } from "./ipc";
+ import { log } from "./lib/log";
+ import { main } from "./main";
+ import { appState } from "./state";
+@@ -9,38 +6,9 @@
+ class AppUpdater {
+   init() {
+     autoUpdater.logger = log;
+-
+-    if (config.get("updates.showNotifications")) {
+-      autoUpdater.on("update-downloaded", (updateInfo) => {
+-        ipc.renderer.send(
+-          main.window.webContents,
+-          "appUpdater.updateAvailable",
+-          `v${updateInfo.version}`,
+-        );
+-      });
+-    }
+-
+-    if (is.dev || !config.get("updates.autoCheck")) {
+-      return;
+-    }
+-
+-    autoUpdater.checkForUpdates();
+-
+-    setInterval(
+-      () => {
+-        autoUpdater.checkForUpdates();
+-      },
+-      1000 * 60 * 60 * 3,
+-    );
+   }
+ 
+-  checkForUpdates() {
+-    if (is.dev) {
+-      return;
+-    }
+-
+-    autoUpdater.checkForUpdates();
+-  }
++  checkForUpdates() {}
+ 
+   quitAndInstall() {
+     main.saveWindowState();
+diff -urN meru-3.56.3/packages/app/url.ts meru-build/packages/app/url.ts
+--- a/packages/app/url.ts	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/app/url.ts	2026-07-24 23:11:11.894035567 +0400
+@@ -1,6 +1,5 @@
+ import { clipboard, dialog, shell } from "electron";
+ import { config } from "@/config";
+-import { licenseKey } from "./license-key";
+ 
+ export function getCleanUrl(url: string): string {
+   if (url.includes("google.com/url")) {
+@@ -18,7 +17,7 @@
+ ) {
+   const cleanUrl = getCleanUrl(url);
+ 
+-  if (licenseKey.isValid && config.get("externalLinks.confirm")) {
++  if (config.get("externalLinks.confirm")) {
+     const { origin } = new URL(cleanUrl);
+     const trustedHosts = config.get("externalLinks.trustedHosts");
+ 
+diff -urN meru-3.56.3/packages/renderer-main/components/app-sidebar.tsx meru-build/packages/renderer-main/components/app-sidebar.tsx
+--- a/packages/renderer-main/components/app-sidebar.tsx	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/renderer-main/components/app-sidebar.tsx	2026-07-24 23:16:26.517435823 +0400
+@@ -16,7 +16,6 @@
+ import { GmailSettings } from "@/routes/settings/gmail";
+ import { GoogleAppsSettings } from "@/routes/settings/google-apps";
+ import { LanguagesSettings } from "@/routes/settings/languages";
+-import { LicenseSettings } from "@/routes/settings/license";
+ import { NotificationsSettings } from "@/routes/settings/notifications";
+ import { PhishingProtectionSettings } from "@/routes/settings/phishing-protection";
+ import { SavedSearchesSettings } from "@/routes/settings/saved-searches";
+@@ -107,7 +106,6 @@
+     component: AdvancedSettings,
+   },
+   { type: "separator" },
+-  { label: "License", path: "/settings/license", component: LicenseSettings },
+   {
+     label: "What's New",
+     path: "/settings/version-history",
+diff -urN meru-3.56.3/packages/renderer-main/components/app-titlebar.tsx meru-build/packages/renderer-main/components/app-titlebar.tsx
+--- a/packages/renderer-main/components/app-titlebar.tsx	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/renderer-main/components/app-titlebar.tsx	2026-07-24 23:16:52.162573591 +0400
+@@ -1,9 +1,7 @@
+ import { accountColorsMap } from "@meru/shared/accounts";
+-import { WEBSITE_URL } from "@meru/shared/constants";
+ import { ipc } from "@meru/shared/renderer/ipc";
+ import { useConfig } from "@meru/shared/renderer/react-query";
+ import { googleAppsPinnedApps } from "@meru/shared/types";
+-import { Badge } from "@meru/ui/components/badge";
+ import { Button } from "@meru/ui/components/button";
+ import { FindInPage as UiFindInPage } from "@meru/ui/components/find-in-page";
+ import { GoogleAppIcon } from "@meru/ui/components/google-app-icon";
+@@ -36,7 +34,6 @@
+   useAppUpdaterStore,
+   useFindInPageStore,
+   useSettingsStore,
+-  useTrialStore,
+ } from "../lib/stores";
+ 
+ function RecentDownloadHistoryButton() {
+@@ -58,39 +55,6 @@
+   );
+ }
+ 
+-function Trial() {
+-  const trialDaysLeft = useTrialStore((state) => state.daysLeft);
+-
+-  if (!trialDaysLeft) {
+-    return;
+-  }
+-
+-  return (
+-    <Badge
+-      variant="outline"
+-      className={cn(
+-        "group relative h-7 border-yellow-600/60 text-yellow-600/60 transition draggable-none hover:border-transparent hover:bg-secondary hover:text-secondary-foreground",
+-        {
+-          "border-red-600/60 text-red-600/60": trialDaysLeft <= 3,
+-        },
+-      )}
+-    >
+-      <a href={`${WEBSITE_URL}#pricing`} target="_blank" rel="noreferrer">
+-        <span className="fade-out group-hover:opacity-0">
+-          Pro trial ends in{" "}
+-          {trialDaysLeft >= 2
+-            ? `${trialDaysLeft} days`
+-            : trialDaysLeft >= 1
+-              ? `${trialDaysLeft} day`
+-              : "less than a day"}
+-        </span>
+-        <span className="absolute inset-0 items-center justify-center opacity-0 fade-in group-hover:inline-flex group-hover:opacity-100">
+-          Upgrade to Pro
+-        </span>
+-      </a>
+-    </Badge>
+-  );
+-}
+ 
+ function FindInPage() {
+   const isActive = useFindInPageStore((state) => state.isActive);
+@@ -337,7 +301,7 @@
+                 <InboxIcon />
+               </Button>
+             )}
+-            {config["gmail.savedSearches"].length > 0 && config.licenseKey && (
++            {config["gmail.savedSearches"].length > 0 && (
+               <Button
+                 variant="ghost"
+                 size="icon-sm"
+@@ -372,7 +336,6 @@
+         </TitlebarLeft>
+         <div className="flex items-center gap-4">
+           <div className="flex gap-2">
+-            <Trial />
+             <FindInPage />
+             <PinnedGoogleApps />
+             <RecentDownloadHistoryButton />
+diff -urN meru-3.56.3/packages/renderer-main/lib/hooks.ts meru-build/packages/renderer-main/lib/hooks.ts
+--- a/packages/renderer-main/lib/hooks.ts	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/renderer-main/lib/hooks.ts	2026-07-24 23:17:16.248900815 +0400
+@@ -3,7 +3,7 @@
+ import { useConfig } from "@meru/shared/renderer/react-query";
+ import type { AccountConfig } from "@meru/shared/schemas";
+ import { useEffect } from "react";
+-import { useAccountsStore, useTrialStore } from "./stores";
++import { useAccountsStore } from "./stores";
+ 
+ export function useMouseAccountSwitching() {
+   useEffect(() => {
+@@ -24,11 +24,7 @@
+ }
+ 
+ export function useIsLicenseKeyValid() {
+-  const { config } = useConfig();
+-
+-  const isTrialActive = useTrialStore((state) => Boolean(state.daysLeft));
+-
+-  return isTrialActive || Boolean(config?.licenseKey);
++  return true;
+ }
+ 
+ export type UnifiedInboxMessage = GmailInboxMessage & {
+diff -urN meru-3.56.3/packages/renderer-main/lib/stores.ts meru-build/packages/renderer-main/lib/stores.ts
+--- a/packages/renderer-main/lib/stores.ts	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/renderer-main/lib/stores.ts	2026-07-24 23:15:45.920173793 +0400
+@@ -1,8 +1,6 @@
+ import { ipc } from "@meru/shared/renderer/ipc";
+-import { getConfig } from "@meru/shared/renderer/react-query";
+-import { accountsSearchParam, trialDaysLeftSearchParam } from "@meru/shared/renderer/search-params";
++import { accountsSearchParam } from "@meru/shared/renderer/search-params";
+ import type { AccountInstances } from "@meru/shared/schemas";
+-import { toast } from "sonner";
+ import { navigate } from "wouter/use-hash-location";
+ import { create } from "zustand";
+ 
+@@ -28,17 +26,7 @@
+   useAccountsStore.setState({ accounts });
+ });
+ 
+-ipc.renderer.on("accounts.openAddAccountDialog", async (_event) => {
+-  const config = await getConfig();
+-
+-  if (!config.licenseKey && !useTrialStore.getState().daysLeft) {
+-    toast.error("Meru Pro required", {
+-      description: "Please upgrade to Meru Pro to add more accounts.",
+-    });
+-
+-    return;
+-  }
+-
++ipc.renderer.on("accounts.openAddAccountDialog", () => {
+   useAccountsStore.setState({ isAddAccountDialogOpen: true });
+ });
+ 
+@@ -85,20 +73,6 @@
+   }));
+ });
+ 
+-export const useTrialStore = create<{
+-  daysLeft: number;
+-}>(() => {
+-  const daysLeft = Number(trialDaysLeftSearchParam);
+-
+-  return {
+-    daysLeft,
+-  };
+-});
+-
+-ipc.renderer.on("trial.daysLeftChanged", (_event, daysLeft) => {
+-  useTrialStore.setState({ daysLeft });
+-});
+-
+ export const useAppUpdaterStore = create<{
+   version: string | null;
+   dismiss: () => void;
+diff -urN meru-3.56.3/packages/renderer-main/routes/settings/accounts.tsx meru-build/packages/renderer-main/routes/settings/accounts.tsx
+--- a/packages/renderer-main/routes/settings/accounts.tsx	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/renderer-main/routes/settings/accounts.tsx	2026-07-24 23:15:17.050580645 +0400
+@@ -34,7 +34,7 @@
+ import type { Entries } from "type-fest";
+ import { LicenseKeyRequiredBanner } from "@/components/license-key-required-banner";
+ import { SettingsContent, SettingsHeader, SettingsTitle } from "@/components/settings";
+-import { useAccountsStore, useTrialStore } from "@/lib/stores";
++import { useAccountsStore } from "@/lib/stores";
+ import { restartRequiredToast } from "@/lib/toast";
+ 
+ function AccountForm({
+@@ -214,18 +214,12 @@
+ 
+   const setIsDialogOpen = useAccountsStore((state) => state.setIsAddAccountDialogOpen);
+ 
+-  const isTrialActive = useTrialStore((state) => Boolean(state.daysLeft));
+-
+   const { config } = useConfig();
+ 
+   if (!config) {
+     return;
+   }
+ 
+-  if (!isTrialActive && !config.licenseKey) {
+-    return <Button disabled>Add</Button>;
+-  }
+-
+   return (
+     <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+       <DialogTrigger render={<Button>Add</Button>} />
+diff -urN meru-3.56.3/packages/renderer-main/routes/settings/license.tsx meru-build/packages/renderer-main/routes/settings/license.tsx
+--- a/packages/renderer-main/routes/settings/license.tsx	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/renderer-main/routes/settings/license.tsx	1970-01-01 04:00:00.000000000 +0400
+@@ -1,350 +0,0 @@
+-import { WEBSITE_URL } from "@meru/shared/constants";
+-import { ipc } from "@meru/shared/renderer/ipc";
+-import { useConfig } from "@meru/shared/renderer/react-query";
+-import { Button, buttonVariants } from "@meru/ui/components/button";
+-import {
+-  Dialog,
+-  DialogContent,
+-  DialogDescription,
+-  DialogHeader,
+-  DialogTitle,
+-  DialogTrigger,
+-} from "@meru/ui/components/dialog";
+-import {
+-  DropdownMenu,
+-  DropdownMenuContent,
+-  DropdownMenuItem,
+-  DropdownMenuTrigger,
+-} from "@meru/ui/components/dropdown-menu";
+-import { Field, FieldError, FieldGroup, FieldLabel } from "@meru/ui/components/field";
+-import { Input } from "@meru/ui/components/input";
+-import { InputGroup, InputGroupAddon, InputGroupInput } from "@meru/ui/components/input-group";
+-import { Spinner } from "@meru/ui/components/spinner";
+-import { useForm, useForm as useTanStackForm } from "@tanstack/react-form";
+-import { useQuery } from "@tanstack/react-query";
+-import { MoreHorizontalIcon } from "lucide-react";
+-import { type ComponentProps, type ReactNode, useState } from "react";
+-import { toast } from "sonner";
+-import { z } from "zod";
+-import { SettingsHeader, SettingsTitle } from "@/components/settings";
+-import { useTrialStore } from "@/lib/stores";
+-
+-export const licenseKeySchema = z.object({
+-  licenseKey: z.string(),
+-});
+-
+-function LicenseKeyForm({
+-  onSubmit,
+-}: {
+-  onSubmit: (values: { licenseKey: z.infer<typeof licenseKeySchema>["licenseKey"] }) => void;
+-}) {
+-  const form = useForm({
+-    defaultValues: {
+-      licenseKey: "",
+-    },
+-    validators: {
+-      onSubmit: licenseKeySchema,
+-    },
+-    onSubmit: ({ value }) => {
+-      onSubmit(value);
+-    },
+-  });
+-
+-  return (
+-    <form
+-      className="space-y-4"
+-      onSubmit={(event) => {
+-        event.preventDefault();
+-
+-        form.handleSubmit();
+-      }}
+-    >
+-      <FieldGroup>
+-        <form.Field name="licenseKey">
+-          {(field) => {
+-            return (
+-              <Field>
+-                <FieldLabel>License Key</FieldLabel>
+-                <Input
+-                  id={field.name}
+-                  name={field.name}
+-                  value={field.state.value}
+-                  onBlur={field.handleBlur}
+-                  onChange={(event) => field.handleChange(event.target.value)}
+-                  aria-invalid={field.state.meta.isTouched && !field.state.meta.isValid}
+-                  placeholder="MERU-XXXX-XXXX-XXXX-XXXX-XXXX"
+-                />
+-              </Field>
+-            );
+-          }}
+-        </form.Field>
+-      </FieldGroup>
+-      <div className="flex items-center justify-end">
+-        <Button type="submit">Activate</Button>
+-      </div>
+-    </form>
+-  );
+-}
+-
+-function ActivateLicenseDialog({
+-  variant = "activate",
+-  children,
+-  ...props
+-}: {
+-  children?: ReactNode;
+-  variant?: "activate" | "change";
+-  onOpenChange: (open: boolean) => void;
+-} & Omit<ComponentProps<typeof Dialog>, "children" | "onOpenChange">) {
+-  return (
+-    <Dialog {...props}>
+-      {children}
+-      <DialogContent>
+-        <DialogHeader>
+-          <DialogTitle>{variant === "activate" ? "Activate" : "Change"} License Key</DialogTitle>
+-        </DialogHeader>
+-        <DialogDescription>
+-          Please enter the license key you received at your email address after your purchase.
+-        </DialogDescription>
+-        <LicenseKeyForm
+-          onSubmit={async ({ licenseKey }) => {
+-            const { success } = await ipc.main.invoke("licenseKey.activate", licenseKey);
+-
+-            if (success && props.onOpenChange) {
+-              props.onOpenChange(false);
+-            }
+-          }}
+-        />
+-      </DialogContent>
+-    </Dialog>
+-  );
+-}
+-
+-function ActivateLicenseKeyButton() {
+-  const [isOpen, setIsOpen] = useState(false);
+-
+-  return (
+-    <ActivateLicenseDialog open={isOpen} onOpenChange={setIsOpen}>
+-      <DialogTrigger render={<Button variant="outline">Activate</Button>} />
+-    </ActivateLicenseDialog>
+-  );
+-}
+-
+-export function LicenseSettings() {
+-  const trialDaysLeft = useTrialStore((state) => state.daysLeft);
+-
+-  const [isChangeLicenseDialogOpen, setIsChangeLicenseDialogOpen] = useState(false);
+-
+-  const [isLicenseKeyRevealed, setIsLicenseKeyRevealed] = useState(false);
+-
+-  const { config } = useConfig();
+-
+-  const deviceInfoQueryKey = ["license.getDeviceInfo"];
+-
+-  const { data: deviceInfo, refetch: refetchDeviceInfo } = useQuery({
+-    queryKey: deviceInfoQueryKey,
+-    queryFn: () => ipc.main.invoke("license.getDeviceInfo"),
+-  });
+-
+-  const deviceInfoForm = useTanStackForm({
+-    defaultValues: {
+-      label: deviceInfo?.label || "",
+-    },
+-    validators: {
+-      onSubmit: z.object({
+-        label: z.string().min(1, "Device label is required"),
+-      }),
+-    },
+-    onSubmit: async ({ value, formApi }) => {
+-      await ipc.main.invoke("license.updateDeviceInfo", {
+-        label: value.label,
+-      });
+-
+-      await refetchDeviceInfo();
+-
+-      formApi.reset();
+-
+-      toast("Device label updated successfully");
+-    },
+-  });
+-
+-  if (!config) {
+-    return;
+-  }
+-
+-  const renderContent = () => {
+-    if (config.licenseKey) {
+-      return (
+-        <div className="space-y-4">
+-          <div className="text-sm">
+-            You're using Meru Pro with professional features and for commercial use. Thank you for
+-            supporting Meru!
+-          </div>
+-          <div>
+-            <FieldGroup>
+-              <Field>
+-                <FieldLabel>License Key</FieldLabel>
+-                <div className="flex gap-2">
+-                  <Input
+-                    placeholder="Click to reveal license key"
+-                    value={isLicenseKeyRevealed ? config.licenseKey : ""}
+-                    onFocus={() => {
+-                      setIsLicenseKeyRevealed(true);
+-                    }}
+-                    onBlur={() => {
+-                      setIsLicenseKeyRevealed(false);
+-                    }}
+-                    readOnly
+-                  />
+-                  <DropdownMenu>
+-                    <DropdownMenuTrigger
+-                      render={
+-                        <Button size="icon" variant="secondary">
+-                          <MoreHorizontalIcon />
+-                        </Button>
+-                      }
+-                    />
+-                    <DropdownMenuContent>
+-                      <DropdownMenuItem
+-                        onClick={() => {
+-                          if (config.licenseKey) {
+-                            navigator.clipboard.writeText(config.licenseKey);
+-
+-                            toast("Copied license key to clipboard");
+-                          }
+-                        }}
+-                      >
+-                        Copy
+-                      </DropdownMenuItem>
+-                      <DropdownMenuItem
+-                        onClick={() => {
+-                          setIsChangeLicenseDialogOpen(true);
+-                        }}
+-                      >
+-                        Change
+-                      </DropdownMenuItem>
+-                    </DropdownMenuContent>
+-                  </DropdownMenu>
+-                  <ActivateLicenseDialog
+-                    variant="change"
+-                    open={isChangeLicenseDialogOpen}
+-                    onOpenChange={setIsChangeLicenseDialogOpen}
+-                  />
+-                </div>
+-              </Field>
+-              <form
+-                onSubmit={(e) => {
+-                  e.preventDefault();
+-                  e.stopPropagation();
+-
+-                  deviceInfoForm.handleSubmit();
+-                }}
+-              >
+-                <deviceInfoForm.Field name="label">
+-                  {(field) => {
+-                    const isInvalid = field.state.meta.isTouched && !field.state.meta.isValid;
+-
+-                    return (
+-                      <Field data-invalid={isInvalid}>
+-                        <FieldLabel htmlFor={field.name}>Device Label</FieldLabel>
+-                        <div className="flex items-end gap-2">
+-                          <InputGroup>
+-                            <InputGroupInput
+-                              id={field.name}
+-                              name={field.name}
+-                              value={field.state.value}
+-                              onBlur={field.handleBlur}
+-                              onChange={(event) => field.handleChange(event.target.value)}
+-                              aria-invalid={isInvalid}
+-                              disabled={!deviceInfo}
+-                            />
+-                            {!deviceInfo && (
+-                              <InputGroupAddon>
+-                                <Spinner />
+-                              </InputGroupAddon>
+-                            )}
+-                          </InputGroup>
+-                          <deviceInfoForm.Subscribe
+-                            selector={(state) => [state.isPristine, state.isSubmitting]}
+-                          >
+-                            {([isPristine, isSubmitting]) => (
+-                              <Button
+-                                type="submit"
+-                                variant="secondary"
+-                                disabled={isPristine || isSubmitting}
+-                              >
+-                                {isSubmitting && <Spinner />}
+-                                Save
+-                              </Button>
+-                            )}
+-                          </deviceInfoForm.Subscribe>
+-                        </div>
+-                        {isInvalid && <FieldError errors={field.state.meta.errors} />}
+-                      </Field>
+-                    );
+-                  }}
+-                </deviceInfoForm.Field>
+-              </form>
+-            </FieldGroup>
+-          </div>
+-        </div>
+-      );
+-    }
+-
+-    if (trialDaysLeft) {
+-      return (
+-        <>
+-          <div className="mb-4 space-y-2 text-sm">
+-            <div>
+-              You're using a Meru Pro trial with {trialDaysLeft} day
+-              {trialDaysLeft > 1 ? "s" : ""} left.
+-            </div>
+-            <div>Purchase Meru Pro before your trial ends to keep using all features.</div>
+-          </div>
+-          <div className="flex gap-4">
+-            <ActivateLicenseKeyButton />
+-            <a
+-              href={`${WEBSITE_URL}#pricing`}
+-              target="_blank"
+-              rel="noreferrer"
+-              className={buttonVariants()}
+-            >
+-              Purchase
+-            </a>
+-          </div>
+-        </>
+-      );
+-    }
+-
+-    return (
+-      <>
+-        <div className="mb-4 space-y-2 text-sm">
+-          <div>You're using the free version of Meru for personal use.</div>
+-          <div>
+-            Unlock Meru Pro for professional features and commercial use. Your upgrade supports
+-            ongoing development.
+-          </div>
+-        </div>
+-        <div className="flex gap-4">
+-          <ActivateLicenseKeyButton />
+-          <a
+-            href={`${WEBSITE_URL}#pricing`}
+-            target="_blank"
+-            rel="noreferrer"
+-            className={buttonVariants()}
+-          >
+-            Purchase
+-          </a>
+-        </div>
+-      </>
+-    );
+-  };
+-
+-  return (
+-    <>
+-      <SettingsHeader>
+-        <SettingsTitle>License</SettingsTitle>
+-      </SettingsHeader>
+-      {renderContent()}
+-    </>
+-  );
+-}
+diff -urN meru-3.56.3/packages/shared/renderer/search-params.ts meru-build/packages/shared/renderer/search-params.ts
+--- a/packages/shared/renderer/search-params.ts	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/shared/renderer/search-params.ts	2026-07-24 23:16:38.039666619 +0400
+@@ -4,4 +4,3 @@
+ 
+ export const darkModeSearchParam = searchParams.get("darkMode");
+ 
+-export const trialDaysLeftSearchParam = searchParams.get("trialDaysLeft");
+diff -urN meru-3.56.3/packages/shared/types.ts meru-build/packages/shared/types.ts
+--- a/packages/shared/types.ts	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/shared/types.ts	2026-07-24 23:16:38.039442422 +0400
+@@ -162,7 +162,6 @@
+     maximized: boolean;
+   };
+   "window.restrictMinimumSize": boolean;
+-  "trial.expired": boolean;
+   "googleApps.openInApp": boolean;
+   "googleApps.openInAppExcludedApps": SupportedGoogleApp[];
+   "googleApps.openAppsInNewWindow": boolean;
+@@ -228,9 +227,6 @@
+       "downloads.dragFile": [item: Pick<DownloadItem, "id" | "filePath">];
+     }
+   | {
+-      "licenseKey.activate": (licenseKey: string) => { success: boolean };
+-      "license.getDeviceInfo": () => { label: string };
+-      "license.updateDeviceInfo": (input: { label: string }) => void;
+       "desktopSources.getSources": () => DesktopSources;
+       "config.getConfig": () => Config;
+       "config.setConfig": (config: Partial<Config>) => void;
+@@ -260,7 +256,6 @@
+   "accounts.openAddAccountDialog": [];
+   "findInPage.activate": [];
+   "findInPage.result": [result: { activeMatch: number; totalMatches: number }];
+-  "trial.daysLeftChanged": [daysLeft: number];
+   "notifications.playSound": [options: { sound: NotificationSound; volume: number }];
+   "taskbar.setOverlayIcon": [unreadCount: number];
+   "appUpdater.updateAvailable": [version: string];

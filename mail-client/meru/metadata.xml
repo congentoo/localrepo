@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "http://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<email>ivan@ivananishchuk.net</email>
+		<name>Ivan Anishchuk</name>
+	</maintainer>
+	<longdescription>
+		Meru is a Gmail desktop client built on Electron. This package builds it
+		from source against a system Electron rather than shipping upstream's
+		AppImage, and patches out the licensing/trial phone-home and the
+		auto-updater.
+	</longdescription>
+	<upstream>
+		<remote-id type="github">zoidsh/meru</remote-id>
+		<bugs-to>https://github.com/zoidsh/meru/issues</bugs-to>
+	</upstream>
+</pkgmetadata>
