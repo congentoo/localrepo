@@ -1166,6 +1166,16 @@ BDEPEND="
 # patch header for what it removes and why the Pro gates go with it.
 PATCHES=( "${FILESDIR}/${P}-no-phone-home.patch" )
 
+# Modules the phone-home removal deletes wholesale. They are rm'd here rather
+# than in the patch: carrying ~700 lines of doomed source as removed lines made
+# the patch twice the size for no information.
+MERU_PHONE_HOME_MODULES=(
+	packages/app/api-client.ts
+	packages/app/license-key.ts
+	packages/app/trial.ts
+	packages/renderer-main/routes/settings/license.tsx
+)
+
 pkg_setup() {
 	python-any-r1_pkg_setup
 }
@@ -1177,6 +1187,11 @@ src_unpack() {
 }
 
 src_prepare() {
+	# Before the patch, so it only has to fix up the referrers. rm errors out on
+	# a missing path, which is the failure we want: if a bump renames one of
+	# these, the build stops instead of silently keeping the licensing client.
+	rm "${MERU_PHONE_HOME_MODULES[@]}" || die "phone-home module list is stale"
+
 	default
 
 	# Assemble node_modules offline from the per-dependency SRC_URI tarballs:
