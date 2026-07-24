@@ -11,6 +11,11 @@
 		AppImage, and patches out the licensing/trial phone-home and the
 		auto-updater.
 	</longdescription>
+	<use>
+		<flag name="debug">Run in developer mode (sets the MERU_DEV environment
+			variable): open Chromium DevTools and show the hidden developer menu
+			items. Off by default, which is a normal production run.</flag>
+	</use>
 	<upstream>
 		<remote-id type="github">zoidsh/meru</remote-id>
 		<bugs-to>https://github.com/zoidsh/meru/issues</bugs-to>

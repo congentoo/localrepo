@@ -1,0 +1,209 @@
+Run the unpacked from-source build as production; gate dev mode on MERU_DEV.
+
+@electron-toolkit's is.dev is `!app.isPackaged`, which is always true for our
+unpacked install under /usr/lib/meru. That sent the main window's renderer to
+the vite dev server on http://localhost:3000 -- which does not exist in the
+installed package -- so the window chrome (titlebar, title, dark-mode toggle)
+never loaded, and it auto-opened devtools on every view.
+
+There is no dev server in an installed package, so the dev-server branch of
+loadRenderer is dropped outright: the renderer always loads from the built
+files. Everything else that keyed off is.dev -- opening devtools, the hidden
+developer menu shortcuts, and the config.dev store name -- now reads a
+MERU_DEV env var instead, which the ebuild wrapper sets from USE=debug. Default
+(no debug) is a clean production run; USE=debug restores devtools and the dev
+menu items (but still loads from files, since there is no dev server to reach).
+
+diff -urN meru-ph/packages/app/config.ts meru-build/packages/app/config.ts
+--- a/packages/app/config.ts	2026-07-25 01:18:22.665089140 +0400
++++ b/packages/app/config.ts	2026-07-25 01:17:38.820281673 +0400
+@@ -1,9 +1,15 @@
+ import { randomUUID } from "node:crypto";
+-import { is, platform } from "@electron-toolkit/utils";
++import { platform } from "@electron-toolkit/utils";
+ import type { Config } from "@meru/shared/types";
+ import { app } from "electron";
+ import Store from "electron-store";
+ 
++// Gentoo: dev mode is opt-in via MERU_DEV (USE=debug), not @electron-toolkit's
++// is.dev, which is always true for the unpacked from-source install. USE=debug
++// uses a throwaway config.dev so debugging never touches the real settings. See
++// lib/window.ts for the rationale.
++const isDev = process.env.MERU_DEV === "1";
++
+ export const DEFAULT_WINDOW_STATE_BOUNDS = {
+   width: 1280,
+   height: 800,
+@@ -12,7 +18,7 @@
+ };
+ 
+ export const config = new Store<Config>({
+-  name: is.dev ? "config.dev" : "config",
++  name: isDev ? "config.dev" : "config",
+   accessPropertiesByDotNotation: false,
+   defaults: {
+     accounts: [
+diff -urN meru-ph/packages/app/lib/web-contents.ts meru-build/packages/app/lib/web-contents.ts
+--- a/packages/app/lib/web-contents.ts	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/app/lib/web-contents.ts	2026-07-25 01:17:00.614153436 +0400
+@@ -1,7 +1,11 @@
+-import { is } from "@electron-toolkit/utils";
+ import type { WebContents, WebContentsView } from "electron";
+ import { ipc } from "@/ipc";
+ 
++// Gentoo: dev mode is opt-in via MERU_DEV (USE=debug), not @electron-toolkit's
++// is.dev, which is always true for the unpacked from-source install. See
++// lib/window.ts for the rationale.
++const isDev = process.env.MERU_DEV === "1";
++
+ export function applyViewZoomLimits(view: WebContentsView) {
+   view.webContents.on("dom-ready", () => {
+     view.webContents.setVisualZoomLevelLimits(1, 3);
+@@ -9,7 +13,7 @@
+ }
+ 
+ export function openViewDevToolsInDev(view: WebContentsView) {
+-  if (is.dev) {
++  if (isDev) {
+     view.webContents.openDevTools({ mode: "bottom" });
+   }
+ }
+diff -urN meru-ph/packages/app/lib/window.ts meru-build/packages/app/lib/window.ts
+--- a/packages/app/lib/window.ts	2026-07-21 20:59:15.000000000 +0400
++++ b/packages/app/lib/window.ts	2026-07-25 01:16:44.721044080 +0400
+@@ -1,5 +1,5 @@
+ import path from "node:path";
+-import { is, platform } from "@electron-toolkit/utils";
++import { platform } from "@electron-toolkit/utils";
+ import { APP_TITLEBAR_HEIGHT } from "@meru/shared/constants";
+ import type { Config } from "@meru/shared/types";
+ import {
+@@ -11,6 +11,13 @@
+ } from "electron";
+ import { isLinuxWindowControlsEnabled } from "./linux";
+ 
++// Gentoo: the from-source app is installed unpacked, so @electron-toolkit's
++// is.dev (== !app.isPackaged) is always true and would send the renderer to the
++// vite dev server on localhost. There is no dev server in the installed package,
++// so dev mode is opt-in via the MERU_DEV env var, which the ebuild wrapper sets
++// from USE=debug. Off by default: load the built files, no devtools.
++const isDev = process.env.MERU_DEV === "1";
++
+ const CASCADE_OFFSET = 30;
+ 
+ export function getCascadedWindowBounds({ width, height }: { width: number; height: number }) {
+@@ -137,7 +144,7 @@
+   window: BrowserWindow | WebContentsView,
+   options: LoadRendererOptions,
+ ) {
+-  const { renderer, port, hash } = options;
++  const { renderer, hash } = options;
+ 
+   const searchParams = options.searchParams ?? new URLSearchParams();
+ 
+@@ -145,16 +152,12 @@
+ 
+   const rendererName = `renderer-${renderer}`;
+ 
+-  if (is.dev) {
+-    const hashSuffix = hash ? `#${hash}` : "";
+-
+-    window.webContents.loadURL(`http://localhost:${port}/?${searchParams.toString()}${hashSuffix}`);
++  window.webContents.loadFile(path.join("build-js", rendererName, "index.html"), {
++    search: searchParams.toString(),
++    ...(hash ? { hash } : {}),
++  });
+ 
++  if (isDev) {
+     window.webContents.openDevTools({ mode: "detach" });
+-  } else {
+-    window.webContents.loadFile(path.join("build-js", rendererName, "index.html"), {
+-      search: searchParams.toString(),
+-      ...(hash ? { hash } : {}),
+-    });
+   }
+ }
+diff -urN meru-ph/packages/app/menu.ts meru-build/packages/app/menu.ts
+--- a/packages/app/menu.ts	2026-07-25 01:18:22.665843538 +0400
++++ b/packages/app/menu.ts	2026-07-25 01:17:25.642012760 +0400
+@@ -1,4 +1,4 @@
+-import { is, platform } from "@electron-toolkit/utils";
++import { platform } from "@electron-toolkit/utils";
+ import { GITHUB_REPO_URL, WEBSITE_URL } from "@meru/shared/constants";
+ import { clamp } from "@meru/shared/utils";
+ import {
+@@ -22,6 +22,11 @@
+ import { createMeruMessageUrl } from "./protocol";
+ import { appState } from "./state";
+ 
++// Gentoo: dev mode is opt-in via MERU_DEV (USE=debug), not @electron-toolkit's
++// isDev, which is always true for the unpacked from-source install. See
++// lib/window.ts for the rationale.
++const isDev = process.env.MERU_DEV === "1";
++
+ export class AppMenu {
+   private _menu: Menu | undefined;
+ 
+@@ -365,7 +370,7 @@
+           },
+           {
+             label: "Zoom In (hidden shortcut 1)",
+-            visible: is.dev,
++            visible: isDev,
+             acceleratorWorksWhenHidden: true,
+             accelerator: "CommandOrControl+numadd",
+             click: zoomIn,
+@@ -377,7 +382,7 @@
+           },
+           {
+             label: "Zoom Out (hidden shortcut 1)",
+-            visible: is.dev,
++            visible: isDev,
+             accelerator: "CommandOrControl+numsub",
+             click: zoomOut,
+           },
+@@ -415,7 +420,7 @@
+           },
+           {
+             label: "Developer Tools",
+-            accelerator: is.dev && platform.isMacOS ? "Command+Alt+I" : undefined,
++            accelerator: isDev && platform.isMacOS ? "Command+Alt+I" : undefined,
+             click: () => {
+               if (focusedWindow && focusedWindow !== main.window) {
+                 const googleApp = GoogleApp.tryFromWebContents(focusedWindow.webContents);
+@@ -498,7 +503,7 @@
+           {
+             label: "Select Next Account (hidden shortcut 1)",
+             accelerator: "Command+Shift+]",
+-            visible: is.dev,
++            visible: isDev,
+             acceleratorWorksWhenHidden: true,
+             click: () => {
+               accounts.selectNextAccount();
+@@ -511,7 +516,7 @@
+           {
+             label: "Select Next Account (hidden shortcut 2)",
+             accelerator: "Command+Option+Right",
+-            visible: is.dev,
++            visible: isDev,
+             acceleratorWorksWhenHidden: true,
+             click: () => {
+               accounts.selectNextAccount();
+@@ -535,7 +540,7 @@
+           {
+             label: "Select Previous Account (hidden shortcut 1)",
+             accelerator: "Command+Shift+[",
+-            visible: is.dev,
++            visible: isDev,
+             acceleratorWorksWhenHidden: true,
+             click: () => {
+               accounts.selectPreviousAccount();
+@@ -548,7 +553,7 @@
+           {
+             label: "Select Previous Account (hidden shortcut 2)",
+             accelerator: "Command+Option+Left",
+-            visible: is.dev,
++            visible: isDev,
+             acceleratorWorksWhenHidden: true,
+             click: () => {
+               accounts.selectPreviousAccount();

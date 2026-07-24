@@ -1149,6 +1149,11 @@ S="${WORKDIR}/${P}"
 LICENSE="AGPL-3+"
 SLOT="0"
 KEYWORDS="~amd64"
+# debug: the from-source app is unpacked, so @electron-toolkit's is.dev is always
+# true. The no-dev-server patch reroutes that to the MERU_DEV env var, which the
+# wrapper sets from this flag. Off (default) is a clean production run; on gives
+# devtools and the hidden developer menu items back.
+IUSE="debug"
 
 # System Electron 43 supplies the runtime. Nothing else: rolldown externalizes
 # only "electron", so build-js/ is self-contained and there is no runtime
@@ -1162,9 +1167,14 @@ BDEPEND="
 	${PYTHON_DEPS}
 "
 
-# Strips the licensing/trial phone-home and the electron-updater check. See the
-# patch header for what it removes and why the Pro gates go with it.
-PATCHES=( "${FILESDIR}/${P}-no-phone-home.patch" )
+# no-phone-home: strips the licensing/trial phone-home and the electron-updater
+#   check (see the patch header for why the Pro gates go with it).
+# no-dev-server: makes the unpacked build run as production instead of loading
+#   the nonexistent vite dev server; dev mode moves to the MERU_DEV env var.
+PATCHES=(
+	"${FILESDIR}/${P}-no-phone-home.patch"
+	"${FILESDIR}/${P}-no-dev-server.patch"
+)
 
 # Modules the phone-home removal deletes wholesale. They are rm'd here rather
 # than in the patch: carrying ~700 lines of doomed source as removed lines made
@@ -1220,7 +1230,10 @@ src_install() {
 	doins -r static
 
 	# Launch under system Electron 43; electron reads package.json -> build-js.
-	make_wrapper "${PN}" "electron-${ELECTRON_SLOT} ${dest}"
+	# MERU_DEV drives the patched dev-mode switch: 0 (default) runs as production,
+	# 1 (USE=debug) restores devtools and the developer menu items.
+	make_wrapper "${PN}" \
+		"env MERU_DEV=$(usex debug 1 0) electron-${ELECTRON_SLOT} ${dest}"
 
 	newicon -s 512 build/icons/512x512.png "${PN}.png"
 	# StartupWMClass must equal the app_id the running window reports, or the
