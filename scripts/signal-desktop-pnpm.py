@@ -33,6 +33,7 @@ Usage:
       --native-crates-out crates.txt
 """
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -44,6 +45,7 @@ import urllib.request
 FILESDIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                         "..", "net-im", "signal-desktop", "files")
 REGISTRY = "https://registry.npmjs.org/"
+SYSTEM_DISTDIR = "/var/cache/distfiles"
 RINGRTC_NPM = "@signalapp/ringrtc"
 
 # The optional native-from-source USE flags (sqlcipher-source, libsignal-source)
@@ -189,29 +191,51 @@ def ringrtc_line(srcdir):
     return ver, f"\t{prebuild_url} -> {dn}", sha256
 
 
-def run_pycargoebuild(cratedir):
+def seed_crate_distdir(path):
+    """Prepare a writable DISTDIR for pycargoebuild's crate downloads.
+
+    pycargoebuild fetches every crate (to read its license) into DISTDIR, which
+    defaults to the root-owned system distdir -- unwritable for a normal user, so
+    any crate the bump adds dies with "Permission denied". Point it at `path` and
+    seed that with symlinks to the crates already cached system-wide, so a bump
+    only downloads what is genuinely new. Same temp-DISTDIR dance the repo uses
+    for `ebuild ... manifest`.
+    """
+    os.makedirs(path, exist_ok=True)
+    if os.path.isdir(SYSTEM_DISTDIR):
+        for entry in os.scandir(SYSTEM_DISTDIR):
+            if entry.name.endswith(".crate"):
+                link = os.path.join(path, entry.name)
+                if not os.path.exists(link):
+                    os.symlink(entry.path, link)
+    return path
+
+
+def run_pycargoebuild(cratedir, distdir):
     """Run pycargoebuild on a Rust crate dir, return the generated ebuild text.
 
     pycargoebuild reads the crate's Cargo.lock and emits the CRATES= / GIT_CRATES=
     blocks (fetching each crate to read its license -- an online step, same as the
     pnpm/ringrtc lookups). We only parse those two blocks back out; -o writes to a
     throwaway file we read and delete.
+
+    The output path must NOT exist yet -- pycargoebuild (>=0.15) refuses to
+    overwrite an existing file ("pass -f to overwrite it"), so this hands it a
+    fresh name inside a temp *directory* rather than an mkstemp()-created file.
     """
     if not os.path.isdir(cratedir):
         sys.exit(f"crate dir not found: {cratedir}")
-    fd, out = tempfile.mkstemp(suffix=".ebuild")
-    os.close(fd)
-    try:
+    with tempfile.TemporaryDirectory() as tmpdir:
+        out = os.path.join(tmpdir, "generated.ebuild")
         try:
-            subprocess.run(["pycargoebuild", "-o", out, cratedir], check=True)
+            subprocess.run(["pycargoebuild", "-d", distdir, "-o", out, cratedir],
+                           check=True)
         except FileNotFoundError:
-            sys.exit("pycargoebuild not found (emerge dev-util/pycargoebuild)")
+            sys.exit("pycargoebuild not found (emerge app-portage/pycargoebuild)")
         except subprocess.CalledProcessError as e:
             sys.exit(f"pycargoebuild failed on {cratedir}: exit {e.returncode}")
         with open(out) as f:
             return f.read()
-    finally:
-        os.unlink(out)
 
 
 def parse_crate_blocks(text):
@@ -230,7 +254,7 @@ def parse_crate_blocks(text):
     return crates, git
 
 
-def emit_native_crates(checkouts):
+def emit_native_crates(checkouts, distdir):
     """checkouts: {name: crate_dir}. Union CRATES and merge GIT_CRATES across all.
 
     Returns (block_string, n_crates, n_git). Dedups exact name@version (keeping
@@ -240,7 +264,7 @@ def emit_native_crates(checkouts):
     all_crates = set()
     all_git = {}
     for name, cratedir in sorted(checkouts.items()):
-        crates, git = parse_crate_blocks(run_pycargoebuild(cratedir))
+        crates, git = parse_crate_blocks(run_pycargoebuild(cratedir, distdir))
         if not crates:
             sys.exit(f"{name}: pycargoebuild emitted no CRATES ({cratedir})")
         all_crates |= crates
@@ -284,6 +308,11 @@ def main():
                          "USE=sqlcipher-source crates via pycargoebuild)")
     ap.add_argument("--native-crates-out",
                     help="write the merged CRATES+GIT_CRATES block here")
+    ap.add_argument("--crate-distdir",
+                    help="writable DISTDIR for pycargoebuild's crate downloads "
+                         "(default: a per-run temp dir, seeded with symlinks to "
+                         f"the crates already cached in {SYSTEM_DISTDIR}). Pass a "
+                         "persistent path to keep the downloads across re-runs.")
     args = ap.parse_args()
 
     lock = os.path.join(args.srcdir, "pnpm-lock.yaml")
@@ -320,7 +349,11 @@ def main():
     if checkouts:
         for name, ver in sorted(native_lock_versions(pkgs).items()):
             print(f"# lock pins {name}: {ver}")
-        cblock, nc, ng = emit_native_crates(checkouts)
+        with contextlib.ExitStack() as stack:
+            distdir = args.crate_distdir or stack.enter_context(
+                tempfile.TemporaryDirectory(prefix="signal-crates-"))
+            cblock, nc, ng = emit_native_crates(
+                checkouts, seed_crate_distdir(distdir))
         if args.native_crates_out:
             with open(args.native_crates_out, "w") as f:
                 f.write(cblock + "\n")
