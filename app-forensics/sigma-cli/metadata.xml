@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<email>ivan@ivananishchuk.net</email>
+		<name>Ivan Anishchuk</name>
+	</maintainer>
+	<longdescription lang="en">
+		Command line frontend to pySigma, providing conversion of Sigma detection
+		rules into backend query languages, rule validation, and ATT&amp;CK
+		coverage analysis.
+
+		Note that the built-in "sigma plugin install" command installs backends
+		and pipelines with pip, outside of portage's control. Prefer the
+		separately packaged dev-python/pysigma-backend-* and
+		dev-python/pysigma-pipeline-* ebuilds where they exist.
+	</longdescription>
+	<upstream>
+		<bugs-to>https://github.com/SigmaHQ/sigma-cli/issues</bugs-to>
+		<remote-id type="pypi">sigma-cli</remote-id>
+		<remote-id type="github">SigmaHQ/sigma-cli</remote-id>
+	</upstream>
+</pkgmetadata>

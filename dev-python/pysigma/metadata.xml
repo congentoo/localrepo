@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="person">
+		<email>ivan@ivananishchuk.net</email>
+		<name>Ivan Anishchuk</name>
+	</maintainer>
+	<longdescription lang="en">
+		pySigma is the library behind the Sigma generic detection rule format. It
+		parses Sigma rules, applies processing pipelines and converts them into
+		the query language of a target SIEM or EDR backend. Backends and
+		pipelines are separate distributions discovered at runtime through the
+		sigma.backends and sigma.pipelines namespace packages.
+	</longdescription>
+	<upstream>
+		<bugs-to>https://github.com/SigmaHQ/pySigma/issues</bugs-to>
+		<remote-id type="pypi">pySigma</remote-id>
+		<remote-id type="github">SigmaHQ/pySigma</remote-id>
+	</upstream>
+</pkgmetadata>
