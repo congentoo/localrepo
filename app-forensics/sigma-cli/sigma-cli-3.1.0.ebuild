@@ -45,5 +45,22 @@ python_test() {
 	# install/uninstall cases shell out to `pip` against the live site-packages.
 	local EPYTEST_IGNORE=( tests/test_plugin.py )
 
+	# These exercise the `analyze attack` and `check` commands, both of which
+	# pull the MITRE ATT&CK / D3FEND data sets over the network through
+	# sigma.data.mitre_attack. Upstream has no offline fixture or marker for
+	# them, so they cannot run under FEATURES=network-sandbox.
+	local EPYTEST_DESELECT=(
+		tests/test_analyze.py::test_attack_generate
+		tests/test_analyze.py::test_attack_generate_max_value
+		tests/test_analyze.py::test_attack_generate_min_value
+		tests/test_analyze.py::test_attack_generate_max_color
+		tests/test_analyze.py::test_attack_generate_min_color
+		tests/test_analyze.py::test_attack_generate_no_subtechniques
+		tests/test_analyze.py::test_attack_invalid_rule
+		tests/test_check.py::test_check_valid
+		tests/test_check.py::test_check_stdin
+		tests/test_check.py::test_check_cli_generates_junitxml
+	)
+
 	epytest
 }
