@@ -43,6 +43,15 @@ RDEPEND="
 EPYTEST_PLUGINS=()
 distutils_enable_tests pytest
 
+# Upstream missed the "online" marker on these three: they reach pypi.org or
+# raw.githubusercontent.com indirectly, via SigmaPlugin.is_compatible() and
+# SigmaPluginDirectory.default_plugin_directory().
+EPYTEST_DESELECT=(
+	tests/test_plugins.py::test_sigma_plugin_version_compatible
+	tests/test_plugins.py::test_sigma_plugin_directory_default
+	tests/test_plugins.py::test_sigma_plugin_directory_get_plugins_compatible
+)
+
 python_test() {
 	# Upstream marks every test that reaches out to the MITRE ATT&CK data set
 	# or the pySigma plugin directory with the "online" marker. None of those
