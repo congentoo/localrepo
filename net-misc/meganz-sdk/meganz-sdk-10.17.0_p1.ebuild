@@ -28,16 +28,21 @@ DESCRIPTION="MEGA C++ SDK"
 HOMEPAGE="https://github.com/meganz/sdk"
 
 LICENSE="BSD-2"
-IUSE="clang debug examples ffmpeg freeimage fuse inotify libuv mediainfo qt6 raw readline +sqlite test"
+IUSE="chat clang debug examples ffmpeg freeimage fuse isolated-gfx libuv
+	log-performance mediainfo qt6 readline +sync test udev"
 REQUIRED_USE="
 	clang? ( ${LLVM_REQUIRED_USE} )
-	examples? ( readline sqlite )
+	examples? ( readline )
 	ffmpeg? ( freeimage )
+	isolated-gfx? ( freeimage )
 "
-# tests require working mega.nz account and login details provided via $MEGA_EMAIL and $MEGA_PWD
-# and they are dectructive
-RESTRICT+=" test"
+# Only tests/unit is run here: it is offline and account-free. tests/integration
+# needs a real mega.nz account via $MEGA_EMAIL/$MEGA_PWD, downloads fixtures from
+# MEGA's artifactory, and is destructive, so it is built but never executed.
+RESTRICT="!test? ( test )"
 
+# dev-db/sqlite is unconditional on purpose: sdklib_variables.cmake hardcodes
+# USE_SQLITE=1 and links sqlite3 whatever we pass, so a USE flag would lie.
 RDEPEND="
 	dev-libs/crypto++:=
 	dev-libs/libpcre:3[cxx]
@@ -47,7 +52,7 @@ RDEPEND="
 	net-libs/http-parser:=
 	dev-libs/libutf8proc:=
 	>=dev-libs/zxcvbn-c-2.6
-	sqlite? ( dev-db/sqlite:3 )
+	dev-db/sqlite:3
 	examples? (
 		sys-libs/readline:0
 	)
@@ -60,9 +65,9 @@ RDEPEND="
 		media-libs/libzen:=
 	)
 	ffmpeg? ( media-video/ffmpeg:= )
-	raw? ( media-libs/libraw )
 	readline? ( sys-libs/readline )
 	qt6? ( dev-qt/qtbase:6= )
+	udev? ( virtual/libudev:= )
 "
 DEPEND="
 	${RDEPEND}
@@ -97,36 +102,58 @@ src_configure() {
 	use debug || append-cppflags '-DNDEBUG'
 	local mycmakeargs=(
 		-DSDKLIB_STANDALONE=yes
-		-DENABLE_LOG_PERFORMANCE=no
+		# ENABLE_{CHAT,SYNC,LOG_PERFORMANCE} land in SDKlib's PUBLIC compile
+		# definitions and ENABLE_ISOLATED_GFX in the installed config.h, so
+		# consumers (megasync) must be built to match whatever we pick here.
+		-DENABLE_CHAT=$(usex chat)
+		-DENABLE_SYNC=$(usex sync)
+		-DENABLE_LOG_PERFORMANCE=$(usex log-performance)
+		-DENABLE_ISOLATED_GFX=$(usex isolated-gfx)
+		-DENABLE_DRIVE_NOTIFICATIONS=$(usex udev)
 		-DENABLE_SDKLIB_EXAMPLES=$(usex examples)
 		-DENABLE_SDKLIB_TESTS=$(usex test)
 		-DENABLE_SDKLIB_WERROR=no
 		-DENABLE_QT_BINDINGS=$(usex qt6)
-		-DHAVE_LIBRAW=$(usex qt6 $(usex raw))
 		-DENABLE_MEDIA_FILE_METADATA=$(usex mediainfo)
 		-DUSE_FREEIMAGE=$(usex freeimage)
-		-DENABLE_ISOLATED_GFX=no
 		# USE_FFMPEG is the actual option; it defaults to ON and makes
 		# find_package(FFMPEG) REQUIRED, so it must be passed either way.
 		# HAVE_FFMPEG (config.h) is a consequence of it, not an input.
 		-DUSE_FFMPEG=$(usex ffmpeg)
 		-DUSE_LIBUV=$(usex libuv)
+		# Upstream defaults this to ON, but nothing in the tree can satisfy it:
+		# the SDK wants pdfium's raw C API (<fpdfview.h>, FPDF_*) found via
+		# pkg-config, and dev-qt/qtwebengine[pdfium] only builds QtPdf
+		# (QPdfDocument) with pdfium vendored statically inside chromium —
+		# no pdfium.pc, no headers.
+		# TODO: package or vendor pdfium so PDF thumbnails can be enabled.
+		# See plans/2026-08-03-meganz-sdk-pdfium-deferred.md
 		-DUSE_PDFIUM=no
 		-DUSE_READLINE=$(usex readline)
 		-DWITH_FUSE=$(usex fuse)
-		-DUSE_SQLITE=$(usex sqlite)
+		# ENABLE_JAVA_BINDINGS is deliberately left off: bindings/java has no
+		# install() rules, so it would build SWIG/JNI output nothing consumes.
 	)
 	cmake_src_configure
 }
 
 src_test() {
-	export MEGA_EMAIL MEGA_PWD MEGA_EMAIL_AUX="${MEGA_EMAIL}" MEGA_PWD_AUX="${MEGA_PWD}"
-	default
+	# Nothing calls add_test(), so ctest (and cmake_src_test) would find no
+	# tests at all; run the unit binary directly.
+	"${BUILD_DIR}"/tests/unit/test_unit || die "unit tests failed"
 }
 
 src_install() {
 	cmake_src_install
 	rm -rf "${ED}"/usr/include/mega/{osx,win32,wincurl,wp8}
+
+	# tools/gfxworker has no install() rules of its own — upstream expects the
+	# consumer to install it. megasync looks for it beside its own binary, as
+	# mega-desktop-app-gfxworker (PlatformImplementation.cpp), so land it there.
+	if use isolated-gfx ; then
+		newbin "${BUILD_DIR}"/tools/gfxworker/gfxworker \
+			mega-desktop-app-gfxworker
+	fi
 
 	insinto /usr/share/mega/cmake
 	doins cmake/modules/*.cmake

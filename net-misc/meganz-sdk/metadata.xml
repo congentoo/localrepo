@@ -6,11 +6,15 @@
 		<name>Ivan Anishchuk</name>
 	</maintainer>
 	<use>
+		<flag name="chat">Build the chat management API (ENABLE_CHAT). Changes the public API surface, so consumers must be built to match</flag>
 		<flag name="clang">Build with <pkg>llvm-core/clang</pkg> instead of the system GCC</flag>
 		<flag name="freeimage">Enable support for image I/O via <pkg>media-libs/freeimage</pkg></flag>
 		<flag name="fuse">Build FUSE-based example client</flag>
+		<flag name="isolated-gfx">Generate thumbnails in a separate gfxworker process rather than in-proc</flag>
 		<flag name="libuv">Support asynchronous I/O via <pkg>dev-libs/libuv</pkg></flag>
+		<flag name="log-performance">Use the faster log message generation path (ENABLE_LOG_PERFORMANCE)</flag>
 		<flag name="mediainfo">Use <pkg>media-libs/libmediainfo</pkg> for media files</flag>
+		<flag name="sync">Build the folder synchronisation engine (ENABLE_SYNC). Changes the public API surface, so consumers must be built to match</flag>
 	</use>
 	<upstream>
 		<remote-id type="github">IvanAnishchuk/megasdk</remote-id>
