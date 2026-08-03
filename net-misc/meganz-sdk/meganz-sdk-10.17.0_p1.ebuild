@@ -32,6 +32,7 @@ IUSE="clang debug examples ffmpeg freeimage fuse inotify libuv mediainfo qt6 raw
 REQUIRED_USE="
 	clang? ( ${LLVM_REQUIRED_USE} )
 	examples? ( readline sqlite )
+	ffmpeg? ( freeimage )
 "
 # tests require working mega.nz account and login details provided via $MEGA_EMAIL and $MEGA_PWD
 # and they are dectructive
@@ -105,7 +106,10 @@ src_configure() {
 		-DENABLE_MEDIA_FILE_METADATA=$(usex mediainfo)
 		-DUSE_FREEIMAGE=$(usex freeimage)
 		-DENABLE_ISOLATED_GFX=no
-		-DHAVE_FFMPEG=$(usex ffmpeg)
+		# USE_FFMPEG is the actual option; it defaults to ON and makes
+		# find_package(FFMPEG) REQUIRED, so it must be passed either way.
+		# HAVE_FFMPEG (config.h) is a consequence of it, not an input.
+		-DUSE_FFMPEG=$(usex ffmpeg)
 		-DUSE_LIBUV=$(usex libuv)
 		-DUSE_PDFIUM=no
 		-DUSE_READLINE=$(usex readline)
