@@ -6,6 +6,7 @@
 		<name>Ivan Anishchuk</name>
 	</maintainer>
 	<use>
+		<flag name="asan">Build with AddressSanitizer (memory errors: overflows, use-after-free). Mutually exclusive with USE=tsan; debugging builds only</flag>
 		<flag name="chat">Build the chat management API (ENABLE_CHAT). Changes the public API surface, so consumers must be built to match</flag>
 		<flag name="clang">Build with <pkg>llvm-core/clang</pkg> instead of the system GCC</flag>
 		<flag name="freeimage">Enable support for image I/O via <pkg>media-libs/freeimage</pkg></flag>
@@ -15,6 +16,8 @@
 		<flag name="log-performance">Use the faster log message generation path (ENABLE_LOG_PERFORMANCE)</flag>
 		<flag name="mediainfo">Use <pkg>media-libs/libmediainfo</pkg> for media files</flag>
 		<flag name="sync">Build the folder synchronisation engine (ENABLE_SYNC). Changes the public API surface, so consumers must be built to match</flag>
+		<flag name="tsan">Build with ThreadSanitizer (data races). Mutually exclusive with USE=asan; very slow, debugging builds only</flag>
+		<flag name="ubsan">Build with UndefinedBehaviorSanitizer. Composes with either USE=asan or USE=tsan</flag>
 	</use>
 	<upstream>
 		<remote-id type="github">IvanAnishchuk/megasdk</remote-id>

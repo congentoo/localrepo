@@ -28,13 +28,14 @@ DESCRIPTION="MEGA C++ SDK"
 HOMEPAGE="https://github.com/meganz/sdk"
 
 LICENSE="BSD-2"
-IUSE="chat clang debug examples ffmpeg freeimage fuse isolated-gfx libuv
-	log-performance mediainfo qt6 readline +sync test udev"
+IUSE="asan chat clang debug examples ffmpeg freeimage fuse isolated-gfx libuv
+	log-performance mediainfo qt6 readline +sync test tsan ubsan udev"
 REQUIRED_USE="
 	clang? ( ${LLVM_REQUIRED_USE} )
 	examples? ( readline )
 	ffmpeg? ( freeimage )
 	isolated-gfx? ( freeimage )
+	?? ( asan tsan )
 "
 # Only tests/unit is run here: it is offline and account-free. tests/integration
 # needs a real mega.nz account via $MEGA_EMAIL/$MEGA_PWD, downloads fixtures from
@@ -78,6 +79,9 @@ BDEPEND="
 		clang? (
 			llvm-core/clang:${LLVM_SLOT}
 			llvm-core/llvm:${LLVM_SLOT}
+			asan? ( llvm-runtimes/compiler-rt-sanitizers:${LLVM_SLOT}[asan] )
+			tsan? ( llvm-runtimes/compiler-rt-sanitizers:${LLVM_SLOT}[tsan] )
+			ubsan? ( llvm-runtimes/compiler-rt-sanitizers:${LLVM_SLOT}[ubsan] )
 		)
 	')
 "
@@ -110,6 +114,12 @@ src_configure() {
 		-DENABLE_LOG_PERFORMANCE=$(usex log-performance)
 		-DENABLE_ISOLATED_GFX=$(usex isolated-gfx)
 		-DENABLE_DRIVE_NOTIFICATIONS=$(usex udev)
+		# Kept separate rather than under one flag: -fsanitize=address and
+		# -fsanitize=thread are rejected together by both gcc and clang (one
+		# shadow-memory layout per process), hence the ?? in REQUIRED_USE.
+		-DENABLE_ASAN=$(usex asan)
+		-DENABLE_TSAN=$(usex tsan)
+		-DENABLE_UBSAN=$(usex ubsan)
 		-DENABLE_SDKLIB_EXAMPLES=$(usex examples)
 		-DENABLE_SDKLIB_TESTS=$(usex test)
 		-DENABLE_SDKLIB_WERROR=no
