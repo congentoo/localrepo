@@ -6,6 +6,7 @@
 		<name>Ivan Anishchuk</name>
 	</maintainer>
 	<use>
+		<flag name="clang">Build with <pkg>llvm-core/clang</pkg> instead of the system GCC</flag>
 		<flag name="freeimage">Enable support for image I/O via <pkg>media-libs/freeimage</pkg></flag>
 		<flag name="fuse">Build FUSE-based example client</flag>
 		<flag name="libuv">Support asynchronous I/O via <pkg>dev-libs/libuv</pkg></flag>
